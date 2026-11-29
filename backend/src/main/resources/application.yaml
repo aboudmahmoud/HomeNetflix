@@ -1,0 +1,42 @@
+server:
+  port: 8420
+  shutdown: graceful
+
+spring:
+  application:
+    name: nexus
+  threads:
+    virtual:
+      enabled: true
+  jpa:
+    open-in-view: false
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    hibernate:
+      ddl-auto: none
+  flyway:
+    locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      enabled: true
+
+nexus:
+  # Database, image cache, transcode segments and logs live here.
+  # The installer sets NEXUS_DATA_DIR to C:\ProgramData\Nexus; development defaults to ./data.
+  data-dir: ${NEXUS_DATA_DIR:./data}
+
+springdoc:
+  api-docs:
+    path: /api/v1/openapi.json
+  paths-to-match: /api/**
+  writer-with-order-by-keys: true
+
+logging:
+  file:
+    name: ${nexus.data-dir}/logs/nexus.log
+  structured:
+    format:
+      file: ecs
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 14

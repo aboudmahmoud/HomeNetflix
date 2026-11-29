@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE beans PUBLIC "-//SPRING//DTD BEAN 2.0//EN" "https://www.springframework.org/dtd/spring-beans-2.0.dtd">
+<!--
+  Spring's built-in error-code table has no SQLite entry and sqlite-jdbc reports no SQLState, so without this file
+  constraint violations surface as UncategorizedSQLException instead of DataIntegrityViolationException.
+  Spring merges this file with its defaults. Codes are SQLite primary result codes (https://sqlite.org/rescode.html).
+-->
+<beans>
+    <bean id="SQLite" class="org.springframework.jdbc.support.SQLErrorCodes">
+        <property name="databaseProductName" value="SQLite"/>
+        <!-- 19 SQLITE_CONSTRAINT (unique, primary key, foreign key, check, not null); 20 SQLITE_MISMATCH -->
+        <property name="dataIntegrityViolationCodes" value="19,20"/>
+        <!-- 5 SQLITE_BUSY, 6 SQLITE_LOCKED -->
+        <property name="cannotAcquireLockCodes" value="5,6"/>
+        <!-- 1 SQLITE_ERROR (SQL syntax / missing table) -->
+        <property name="badSqlGrammarCodes" value="1"/>
+        <!-- 10 SQLITE_IOERR, 13 SQLITE_FULL, 14 SQLITE_CANTOPEN -->
+        <property name="dataAccessResourceFailureCodes" value="10,13,14"/>
+    </bean>
+</beans>

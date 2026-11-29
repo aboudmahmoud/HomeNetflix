@@ -1,0 +1,31 @@
+# Backend
+backend/build/
+backend/.gradle/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Generated test media (regenerate with shared/fixtures/generate-fixtures.ps1)
+shared/fixtures/media/
+
+# Web
+web/node_modules/
+web/dist/
+
+# .NET
+desktop/**/bin/
+desktop/**/obj/
+*.user
+
+# Mobile
+mobile/.gradle/
+mobile/**/build/
+mobile/local.properties
+
+# IDEs / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

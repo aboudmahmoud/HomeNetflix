@@ -1,0 +1,59 @@
+package app.nexus.common.persistence;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import javax.sql.DataSource;
+
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
+
+import app.nexus.common.config.NexusProperties;
+
+/**
+ * SQLite in WAL mode: many concurrent readers (browsing, streaming lookups) alongside one writer (scanner).
+ * Pragmas are applied by the driver to every new connection.
+ */
+@Configuration(proxyBeanMethods = false)
+class SqliteDataSourceConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(SqliteDataSourceConfig.class);
+    static final int BUSY_TIMEOUT_MS = 5_000;
+    static final int MAX_POOL_SIZE = 8;
+
+    @Bean(destroyMethod = "close")
+    DataSource dataSource(NexusProperties properties) {
+        Path dataDir = properties.resolvedDataDir();
+        try {
+            Files.createDirectories(dataDir);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot create data directory " + dataDir, e);
+        }
+        Path dbFile = dataDir.resolve("nexus.db");
+        log.info("Using SQLite database {}", dbFile);
+
+        SQLiteConfig sqlite = new SQLiteConfig();
+        sqlite.setJournalMode(SQLiteConfig.JournalMode.WAL);
+        sqlite.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
+        sqlite.enforceForeignKeys(true);
+        sqlite.setBusyTimeout(BUSY_TIMEOUT_MS);
+
+        SQLiteDataSource sqliteDataSource = new SQLiteDataSource(sqlite);
+        sqliteDataSource.setUrl("jdbc:sqlite:" + dbFile);
+
+        HikariConfig hikari = new HikariConfig();
+        hikari.setPoolName("nexus-sqlite");
+        hikari.setDataSource(sqliteDataSource);
+        hikari.setMaximumPoolSize(MAX_POOL_SIZE);
+        hikari.setMinimumIdle(1);
+        return new HikariDataSource(hikari);
+    }
+}
