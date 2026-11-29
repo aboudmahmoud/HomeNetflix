@@ -39,7 +39,7 @@ class DatabaseIntegrationTests extends IntegrationTestSupport {
         List<String> tables = jdbc.queryForList(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", String.class);
         assertThat(tables).contains(
-                "users", "devices", "access_tokens", "libraries", "library_folders", "scan_jobs", "scan_issues",
+                "users", "libraries", "library_folders", "scan_jobs", "scan_issues",
                 "media_items", "genres", "media_item_genres", "people", "media_item_people", "media_external_ids",
                 "media_images", "media_files", "media_streams", "playback_sessions", "playback_progress",
                 "watch_history", "server_settings", "media_search");

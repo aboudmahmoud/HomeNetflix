@@ -45,6 +45,13 @@ class SqliteDataSourceConfig {
         sqlite.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
         sqlite.enforceForeignKeys(true);
         sqlite.setBusyTimeout(BUSY_TIMEOUT_MS);
+        // Write transactions take the write lock up front (BEGIN IMMEDIATE). A deferred transaction that reads and
+        // then writes cannot wait for the lock when another connection (e.g. the scanner) has written meanwhile;
+        // SQLite fails it at once with SQLITE_BUSY. BEGIN IMMEDIATE waits up to the busy timeout instead.
+        // This also applies to read-only transactions; they are short, so they wait at most milliseconds behind a
+        // scanner batch. (sqlite-jdbc's explicitReadOnly mode would keep them deferred, but it breaks Hibernate's
+        // connection handling.) Plain queries outside a transaction are unaffected and never wait in WAL mode.
+        sqlite.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
 
         SQLiteDataSource sqliteDataSource = new SQLiteDataSource(sqlite);
         sqliteDataSource.setUrl("jdbc:sqlite:" + dbFile);

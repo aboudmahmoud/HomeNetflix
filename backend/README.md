@@ -30,23 +30,16 @@ When you intentionally change the API, regenerate the committed contract `shared
 
 Or run the jar directly. The server listens on port `8420`. Its data (database `nexus.db`, `logs\nexus.log` as JSON lines) goes to `./data`, or to `NEXUS_DATA_DIR` when that variable is set.
 
-On first start, create the admin from the server PC itself (setup is refused from other machines):
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8420/api/v1/system/setup -ContentType application/json -Body '{"username":"admin","password":"choose-a-password","displayName":"Admin","device":{"uuid":"host-pc-0001","name":"Server PC","platform":"WINDOWS"}}'
-```
+There are no accounts or sign-in. Anyone who can reach the server can browse and watch; library and folder management (`/api/v1/admin/**`) is accepted only from the server PC itself (setting `security.adminLocalhostOnly`, default on).
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/v1/system/info` | Server id, name, version, `setupRequired` (public) |
-| `GET /api/v1/system/health` | Liveness + database check, 503 when the database is down (public) |
-| `POST /api/v1/system/setup` | First administrator (once, localhost only) |
-| `POST /api/v1/auth/login`, `/auth/logout`, `/auth/switch-profile`, `GET /auth/profiles` | Sessions and profiles |
-| `GET /api/v1/me`, `POST /me/password` | Current session |
-| `/api/v1/admin/users`, `/api/v1/admin/devices` | User and device management (admin, localhost only by default) |
-| `GET /api/v1/openapi.json` | OpenAPI 3.1 contract (public) |
+| `GET /api/v1/system/info` | Server id, name, version |
+| `GET /api/v1/system/health` | Liveness + database check, 503 when the database is down |
+| `/api/v1/admin/**` | Libraries, folder picker, scans (server PC only by default) |
+| `GET /api/v1/openapi.json` | OpenAPI 3.1 contract |
 
-Everything else requires `Authorization: Bearer <token>` (or the web session cookie). Full details: [docs/03-api-contracts.md](../docs/03-api-contracts.md).
+Stream URLs carry an HMAC signature per playback session. Full details: [docs/03-api-contracts.md](../docs/03-api-contracts.md).
 
 ## Layout
 
@@ -54,7 +47,7 @@ Everything else requires `Authorization: Bearer <token>` (or the web session coo
 src/main/java/app/nexus/
   common/    shared kernel (open module): config, SQLite data source, Instant converter, problem+json errors, request ids, OpenAPI
   system/    server identity, persisted settings, health
-  identity/  users/profiles, devices, tokens, Spring Security filter chain, login throttling
+  identity/  household `Viewer`, Spring Security config (permit-all API), localhost-only admin filter
 src/main/resources/
   application.yaml
   db/migration/V1__initial_schema.sql   full schema from docs/02-database.md

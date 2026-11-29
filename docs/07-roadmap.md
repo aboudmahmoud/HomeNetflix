@@ -26,35 +26,37 @@ Gradle is not needed globally (wrapper). SQLite is embedded (JDBC driver).
 | # | Milestone | Delivers | Exit criteria |
 |---|---|---|---|
 | 2.1 ✅ | **Skeleton** | Gradle project, Spring Boot 4, Modulith modules, SQLite + Flyway V1 schema, problem+json errors, structured logging, OpenAPI, test-fixture generator script (FFmpeg `lavfi` → MP4/MKV/WEBM/AVI/MOV × H.264/HEVC/AV1 × AAC/AC3/Opus + subtitles) | `./gradlew build` green; Modulith verify test passes; app starts and migrates a fresh DB |
-| 2.2 ✅ | **Identity** | Setup, login, tokens, devices, profiles/PIN, roles, rate limiting | Integration tests: setup once only, login, revoke, admin-only enforcement |
-| 2.3 | **Libraries & scanner** | Library/folder CRUD with path validation, recursive scan, incremental diff, move detection, missing-file grace, file watcher, scheduled scans, scan jobs + SSE progress | Scanning fixture tree yields exact counts; rename = same file id; unplugged folder removes nothing; 50k synthetic empty-file tree scans in < 60 s |
-| 2.4 | **Probe** | FFprobe integration, streams, sidecar subs, keyframe index | Every fixture's codecs/tracks/duration match expected values |
-| 2.5 | **Identification & metadata** | Filename parser (table-driven tests), TMDB + TVmaze + local NFO providers, image cache, categorization, manual correction APIs | Parser suite passes; with a TMDB key, fixture names match correct ids; offline run leaves items `PENDING` and enriches later |
-| 2.6 | **Catalog & search** | Browse/filter/sort with keyset pagination, details, seasons/episodes, home rows, FTS5 search | Queries < 50 ms on a 30k-item generated catalog |
+| 2.2 ❌ | **Identity** — removed by owner decision (no accounts or sign-in) | Originally setup, login, tokens, devices, profiles/PIN, roles. Replaced by a single household profile (`Viewer.HOUSEHOLD`), permit-all `SecurityConfig` and the localhost-only `AdminNetworkFilter` for `/admin/**` | Admin-only-from-localhost enforcement covered by tests |
+| 2.3 🟡 | **Libraries & scanner** — done except file watcher, scheduled scans, SSE (scan progress is polled) and the 50k-file benchmark | Library/folder CRUD with path validation, recursive scan, incremental diff, move detection, missing-file grace, file watcher, scheduled scans, scan jobs + SSE progress | Scanning fixture tree yields exact counts; rename = same file id; unplugged folder removes nothing; 50k synthetic empty-file tree scans in < 60 s |
+| 2.4 🟡 | **Probe** — done except keyframe index (needed for 2.8) | FFprobe integration, streams, sidecar subs, keyframe index | Every fixture's codecs/tracks/duration match expected values |
+| 2.5 🟡 | **Identification & metadata** — filename parser, linking and library-based categories done; TMDB/TVmaze/NFO, artwork and correction APIs open | Filename parser (table-driven tests), TMDB + TVmaze + local NFO providers, image cache, categorization, manual correction APIs | Parser suite passes; with a TMDB key, fixture names match correct ids; offline run leaves items `PENDING` and enriches later |
+| 2.6 🟡 | **Catalog & search** — done (plus frame-grab thumbnails) except filters by genre/year/resolution and the 30k-item benchmark | Browse/filter/sort with keyset pagination, details, seasons/episodes, home rows, FTS5 search | Queries < 50 ms on a 30k-item generated catalog |
 | 2.7 | **Direct Play + progress** | Decision engine, sessions, signed URLs, Range streaming, heartbeats, resume, played, next-up, history, cross-device SSE | VLC/browser plays + seeks fixtures via `/stream/.../file`; decision engine table tests cover every client profile |
 | 2.8 | **HLS: Direct Stream + Transcode** | Playlist generation, on-demand segments, seek-restart, audio/sub switching, WebVTT subs, burn-in, hardware-accel detection, limits, janitor | hls.js plays MKV/HEVC/AC3 fixtures in Chrome with accurate seeking; concurrent-limit returns `409`; no orphan FFmpeg after kill |
 | 2.9 | **System** | Settings API, dashboard stats (OSHI), logs API, mDNS + UDP discovery, backup endpoint | Phone discovery app (`dns-sd`/NSD browser) sees the server; dashboard numbers match Task Manager |
 
 ## Phase 3 — Web (React)
 
-3.1 App shell, auth/setup/profile picker, typed API client generated from `shared/api/openapi.json`, SSE → TanStack Query invalidation.
-3.2 Home (hero + carousels), Movies/TV/Anime/Animation catalogs with filters, infinite scroll, lazy images (`srcset` from image widths).
-3.3 Details pages (movie, show with season tabs and episode list), search overlay with instant results.
-3.4 Player: hls.js/native, custom Netflix-style controls, keyboard shortcuts, audio/subtitle/quality menus, resume prompt, up-next/autoplay, stats overlay.
-3.5 Admin screens (match fixing, users) for non-Windows admins.
+Status (2026-11-30): 3.1–3.3 working against the real backend (verified in a browser with the fixture library); 3.5 has libraries (folder picker, scan progress). Routing uses React Router 7.
+
+3.1 🟡 App shell (no login, setup or profile pages), typed API client generated from `shared/api/openapi.json` — done; SSE invalidation waits for the server's SSE hub (2.9), scan progress is polled meanwhile.
+3.2 🟡 Home (hero + carousels), Movies/TV/Anime catalogs, sorting, infinite scroll, lazy thumbnails — done; genre/year/resolution filters wait for 2.5/2.6.
+3.3 ✅ Details pages (movie technical details, show with season picker and episode list), instant search.
+3.4 Player: hls.js/native, custom Netflix-style controls, keyboard shortcuts, audio/subtitle/quality menus, resume prompt, up-next/autoplay, stats overlay. *(Needs streaming, 2.7/2.8; the Play button is shown disabled until then.)*
+3.5 🟡 Admin screens: libraries (/libraries, folder picker) done; user management removed with accounts; match fixing waits for 2.5.
 **Exit:** every screen works against the real backend on the fixture library and a real personal library sample.
 
 ## Phase 4 — Desktop (WPF, .NET 10)
 
 4.1 `Nexus.ServiceHost` (Windows service, JVM supervision, Job Object, restart back-off).
 4.2 Dashboard (status, IPs, sessions, CPU/RAM/disk/network, transcodes, scan progress) via SSE.
-4.3 Libraries & folder picker, scan controls, settings (streaming, transcoding, metadata providers), users/devices, log viewer, start-with-Windows.
+4.3 Libraries & folder picker, scan controls, settings (streaming, transcoding, metadata providers), log viewer, start-with-Windows.
 4.4 Viewer: WebView2 hosting the web UI + LibVLCSharp native player via JS bridge.
 
 ## Phase 5 — Mobile (KMP + Compose Multiplatform)
 
-5.1 Shared: Ktor client, DTOs, repositories, discovery (`expect/actual`), secure token storage.
-5.2 UI: connect/discovery, login/profiles, home, catalogs, details, search.
+5.1 Shared: Ktor client, DTOs, repositories, discovery (`expect/actual`).
+5.2 UI: connect/discovery, home, catalogs, details, search.
 5.3 Player: Media3 ExoPlayer (Android), AVPlayer (iOS), track/quality selection, progress sync, next episode.
 
 ## Phase 6 — Integration testing
@@ -81,9 +83,13 @@ infrastructure/
 docs/             these documents
 ```
 
+## Removed by owner decision
+
+Accounts of every kind (users, passwords, PINs, roles, login/setup/profile switching, devices, access tokens, per-user content limits, user/device admin screens) were removed at the owner's request: "no need for account at all". Anyone on the network can browse and watch; library/folder management stays localhost-only. See [05-security.md](05-security.md).
+
 ## Open decisions (recommendation in bold)
 
 1. Database: **SQLite only for v1** vs. supporting PostgreSQL from day one.
 2. Desktop UI: **WPF** vs. WinUI 3.
-3. Admin from other devices: **localhost-only by default**, toggle in settings.
+3. Admin (library/folder management) from other devices: **localhost-only by default**, toggle `security.adminLocalhostOnly`.
 4. Backend port: **8420** (avoids Jellyfin's 8096 / Plex's 32400 so they can coexist).

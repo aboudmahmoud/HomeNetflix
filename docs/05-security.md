@@ -1,28 +1,23 @@
 # NEXUS — Security Model
 
-Threat model: a home LAN with trusted-but-not-all-equal users (adults, kids, guests on Wi-Fi), possibly untrusted IoT devices on the same network. The server must not become a way to read arbitrary files from the host PC.
+Threat model: a home LAN, possibly with guests on Wi-Fi and untrusted IoT devices. By the owner's decision there are **no accounts or sign-in**: anyone who can reach the server on the network can browse and watch. That is an accepted trade-off; the server must still not become a way to read arbitrary files from the host PC or to change the server's libraries from another device. The server must not become a way to read arbitrary files from the host PC.
 
-## 1. Authentication
+## 1. Access model
 
-| Mechanism | Detail |
+| Aspect | Detail |
 |---|---|
-| First-run setup | `POST /system/setup` works only while the `users` table is empty (afterwards `409`) **and only from loopback**, so nobody else on the LAN can claim a freshly installed server before its owner. |
-| Passwords | Argon2id (Spring Security `Argon2PasswordEncoder`, m=19 MiB, t=2, p=1 — OWASP baseline). Minimum length 8. Unknown usernames are checked against a dummy hash so response timing does not reveal which accounts exist. |
-| Profile PIN | Optional 4–6 digit PIN, Argon2id-hashed. A PIN only works through `/auth/switch-profile` on a device that already holds a valid token, never as a standalone login. Admin profiles without a PIN cannot be quick-switched to. |
-| Access tokens | `nxs_` + 256-bit random, base64url; only the SHA-256 hash is stored. Bound to (user, device). Sliding expiry: 90 days idle (usage recorded at most every 5 min). Revoked on logout, profile switch, password change (other devices), user disable, device block. User role/disabled state is re-read on every request. |
-| Web sessions | Same token only in an HttpOnly, SameSite=Strict cookie (never in the response body); cookie-authenticated state-changing requests also require `X-Requested-With: nexus`, else `403 CSRF_HEADER_MISSING`. |
-| Brute force | Per account and per PIN: after 5 failures each attempt waits 1, 2, 4… s; at 10 failures locked 15 min (`429` + `Retry-After`). Per client IP the same with 3× thresholds; loopback exempt. In memory, logged. |
+| Identity | None. No users, passwords, PINs, roles, devices, access tokens, cookies or CSRF header. Every request is the household profile (`Viewer.HOUSEHOLD`). |
+| Browsing and watching | Open to any device that can reach port 8420 (`permitAll` on `/api/**` and `/error`; everything else is denied). Keep the server on a trusted LAN; the installer's firewall rules are scoped to the Private profile and local subnet. |
+| Library and folder management | `/api/v1/admin/**` is rejected with `403 ADMIN_LOCALHOST_ONLY` unless the request comes from `127.0.0.1`/`::1` (`AdminNetworkFilter`, setting `security.adminLocalhostOnly`, default **on**). The server PC is the admin console; other devices can watch but cannot add folders, browse the disk or start scans. Turning the setting off allows this from other devices. |
+| Stream URLs | HMAC-signed per playback session (see §4). |
 
 ## 2. Authorization
 
-- Roles: `ADMIN` (all `/admin/**`, settings, libraries, users) and `USER`.
-- Content-rating limits per user filter every catalog query at the repository level (not just in the UI), including search, home rows and direct item/stream access.
-- Optional per-library access lists per user (e.g. guests see only "Movies").
-- Optional "admin endpoints from localhost only" switch (default **on**): `/admin/**` is rejected unless the request comes from `127.0.0.1`/`::1` — the desktop app is the admin console; turning it off allows admin from other devices.
+There are no roles or per-user limits. The only restriction is the localhost-only rule for `/admin/**` above. Per-profile content-rating limits and library access lists are not implemented; progress and history are keyed by profile id so profiles could be added later.
 
 ## 3. Filesystem protection
 
-1. **Clients never send paths** except admins in library folder management.
+1. **Clients never send paths** except in library folder management (server PC only by default).
 2. All media access goes through `MediaPathResolver.resolve(mediaFileId)`: loads `(library_folder.path, relative_path)`, builds the path, calls `toRealPath()` (resolves `..`, symlinks, junctions), and verifies the result still starts with the canonical library root. Anything else → `404` + security log entry.
 3. Library folder validation rejects: non-existent paths, files, drive roots of the system drive, `C:\Windows`, `C:\Program Files*`, `C:\Users\*\AppData`, the Nexus data directory, and folders nested in another library folder.
 4. The admin folder browser lists directories only, never file contents.
@@ -31,7 +26,7 @@ Threat model: a home LAN with trusted-but-not-all-equal users (adults, kids, gue
 
 ## 4. Stream URL signing
 
-Players (`<video>`, hls.js segment loaders, AVPlayer) cannot reliably attach auth headers to every request, so stream, segment, subtitle and image URLs carry `?exp=&sig=` where `sig = HMAC-SHA256(serverSecret, scope|exp)`. Scope is the playback session (or image key), expiry is short (session lifetime, max 24 h), and a session's signature unlocks only that session's file. The server secret is generated at first start and stored in the data dir with service-account-only ACLs.
+Players (`<video>`, hls.js segment loaders, AVPlayer) cannot reliably attach headers to every request, so stream, segment, subtitle and image URLs carry `?exp=&sig=` where `sig = HMAC-SHA256(serverSecret, scope|exp)`. Scope is the playback session (or image key), expiry is short (session lifetime, max 24 h), and a session's signature unlocks only that session's file. The server secret is generated at first start and stored in the data dir with service-account-only ACLs.
 
 ## 5. Transport
 
@@ -41,11 +36,11 @@ Players (`<video>`, hls.js segment loaders, AVPlayer) cannot reliably attach aut
 
 ## 6. Hardening checklist
 
-- Spring Security default-deny: every endpoint requires auth unless explicitly listed as public.
-- Strict CORS: only the server's own origin (the web app is same-origin).
+- Spring Security `SecurityConfig`: `permitAll` on `/api/**` and `/error`, deny everything else.
+- No CORS (the web app is same-origin).
 - Security headers on the web app: CSP (`default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:`), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`.
 - Request size limits; upload endpoints (artwork) validate type by magic bytes and re-encode via FFmpeg.
 - FFmpeg is invoked with an argument list (`ProcessBuilder`), never a shell string — filenames cannot inject commands.
-- TMDB API key is stored in settings and never returned to non-admin clients.
-- Audit log (admin actions, logins, device changes) in structured logs.
+- TMDB API key is stored in settings and never returned by any non-admin endpoint.
+- Audit log of admin actions (library and folder changes) in structured logs.
 - Dependency scanning (OWASP Dependency-Check / GitHub Dependabot) in CI.

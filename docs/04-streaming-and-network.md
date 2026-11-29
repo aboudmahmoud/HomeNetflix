@@ -86,11 +86,11 @@ ffmpeg -hide_banner -nostdin -ss 1830.0 -i <file>
 | Text (SRT, ASS/SSA, mov_text, WebVTT, embedded or sidecar `Movie.en.srt`, `Movie.en.forced.srt`) | Converted to WebVTT on demand by FFmpeg (`-map 0:s:N -c:s webvtt`), cached per file+stream. Delivered as a sidecar track — never forces a transcode. |
 | ASS styling on web | v1 renders as plain WebVTT; styled rendering via JASSUB (libass WASM) in the web player is a later enhancement. Native players (ExoPlayer, LibVLC) render ASS directly in Direct Play. |
 | Bitmap (PGS, VobSub, DVB) | Native players render them in Direct Play. Browsers/iOS cannot → burn-in (forces TRANSCODE). |
-| Forced subtitles | Auto-selected when audio language ≠ user language preference and a forced track exists. |
+| Forced subtitles | Auto-selected when audio language ≠ preferred language and a forced track exists. |
 
 ### A8. Resource management
 
-- `TranscodeManager` owns every FFmpeg process: global limit (`transcoding.maxConcurrent`, default = 2 software / 4 hardware), per-user limit, priority to the session that started first.
+- `TranscodeManager` owns every FFmpeg process: global limit (`transcoding.maxConcurrent`, default = 2 software / 4 hardware), priority to the session that started first.
 - Each process is started via `ProcessBuilder`. Orphans are impossible in the installed setup: `Nexus.ServiceHost` launches the JVM inside a Windows **Job Object** with `KILL_ON_JOB_CLOSE`, and FFmpeg children inherit that job — if the backend dies, Windows kills its encoders. On graceful shutdown the backend destroys them itself; PIDs are also recorded so a dev run (no service host) cleans up leftovers at startup.
 - FFmpeg progress (`-progress pipe:1`) is parsed for fps/speed shown in the dashboard.
 - Temp segments are deleted when the session ends; a janitor removes anything older than 1 h at startup and hourly; total transcode cache size is capped.
@@ -145,10 +145,8 @@ sequenceDiagram
   Net-->>App: server(s): name, address, port, id
   Note over App: user picks server<br/>(or types IP:port manually)
   App->>S: GET /api/v1/system/info
-  S-->>App: serverId, version, setupRequired
-  App->>S: POST /auth/login (device uuid, name, platform)
-  S-->>App: accessToken
-  Note over App: stores {serverId, last known address, token}<br/>in secure storage
+  S-->>App: serverId, serverName, version
+  Note over App: stores {serverId, last known address}
   App->>S: GET /events (SSE), GET /home
 ```
 

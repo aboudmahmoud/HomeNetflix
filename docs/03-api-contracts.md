@@ -6,38 +6,28 @@ Base URL: `http://<host>:8420/api/v1`. JSON (UTF-8), camelCase. The authoritativ
 
 | Topic | Rule |
 |---|---|
-| Auth | `Authorization: Bearer <accessToken>` for native clients; HttpOnly `nexus_session` cookie (SameSite=Strict) for the web app. Stream/image URLs carry a signed `?sig=` instead (see §8). |
-| Device identity | Every request from a native client sends `X-Nexus-Device: <deviceUuid>`. |
+| Auth | None: there are no accounts, tokens or cookies. Stream URLs carry an HMAC-signed session token in the path (`/api/v1/stream/{sessionId}/{token}/…`). `/api/v1/admin/**` answers only requests from the server PC (see §3). |
 | Errors | RFC 9457 `application/problem+json`: `{ "type", "title", "status", "detail", "code", "instance" }`. `code` is stable and machine-readable. |
 | Pagination | Keyset: `?limit=50&cursor=<opaque>` → `{ "items": [...], "nextCursor": "..." \| null, "total": 1234 }`. `total` is returned only where it is cheap. |
 | Time | ISO-8601 UTC strings. Media positions/durations are integer milliseconds (`positionMs`). |
-| IDs | Integers, except `playbackSessionId` (UUID). Clients never receive filesystem paths, except admins in library-folder endpoints. |
+| IDs | Integers, except `playbackSessionId` (UUID). Clients never receive filesystem paths, except in the library-folder endpoints (server PC only). |
 | Versioning | Breaking changes → `/api/v2`. Additive fields can appear at any time; clients must ignore unknown fields. |
-| Roles | 🔓 public · 👤 any signed-in user · 🛡 admin |
+| Access | 🌐 any device on the network · 🛡 admin: server PC only by default (`security.adminLocalhostOnly`) |
 
-## 2. System and setup
+## 2. System
 
-| Method | Path | Role | Purpose |
-|---|---|---|---|
-| GET | `/system/info` | 🔓 | `{ serverId, serverName, version, setupRequired }` — used by discovery and the connect screen. |
-| POST | `/system/setup` | 🔓 (only while no users exist, **only from the server PC itself**) | Create the first admin and sign in: `{ username, password, displayName, serverName?, device }` → `201` session (same shape as login). `409 SETUP_ALREADY_COMPLETED` afterwards, `403 SETUP_LOCALHOST_ONLY` from other machines. |
-| GET | `/system/health` | 🔓 | Liveness for the service host. |
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/system/info` | `{ serverId, serverName, version }` — used by discovery and the connect screen. |
+| GET | `/system/health` | Liveness for the service host. |
 
-## 3. Identity
+## 3. Household profile and admin access
 
-| Method | Path | Role | Purpose |
-|---|---|---|---|
-| POST | `/auth/login` | 🔓 | `{ username, password, device: { uuid, name, platform, appVersion } }` → `{ accessToken, tokenType, user, device }`. For `platform: WEB` the token is set only as the HttpOnly `nexus_session` cookie and `accessToken` is `null`. `401 INVALID_CREDENTIALS` (same message for unknown user and wrong password), `429 TOO_MANY_REQUESTS` + `Retry-After`, `403 DEVICE_BLOCKED`. |
-| GET | `/auth/profiles` | 👤 | "Who's watching?" picker for a signed-in device: `[{ id, displayName, hasPin, requiresPassword }]`. |
-| POST | `/auth/switch-profile` | 👤 | `{ userId, pin? }` → new session for that profile on the same device; the previous profile's token is revoked. PIN required when the profile has one (`401 INVALID_PIN`, throttled). Admin profiles without a PIN cannot be switched to (`403 PROFILE_SWITCH_NOT_ALLOWED`); they sign in with their password. |
-| POST | `/auth/logout` | 👤 | Revokes the current token and clears the cookie. |
-| GET | `/me` | 👤 | `{ user, device }`. |
-| POST | `/me/password` | 👤 | `{ currentPassword, newPassword }`; signs out all *other* devices. |
-| PATCH | `/me/preferences` | 👤 | Default audio/subtitle language, autoplay next episode, max streaming quality. *(Milestone 2.7, with playback.)* |
-| GET/POST | `/admin/users` | 🛡 | List / create users `{ username, password, displayName, role, pin?, maxContentRating? }`. `409 USERNAME_TAKEN` (case-insensitive). |
-| PATCH/DELETE | `/admin/users/{id}` | 🛡 | Partial update `{ displayName?, role?, password?, pin? ("" removes), maxContentRating? ("" removes), disabled? }`. Password change or disabling revokes all the user's tokens. `409 LAST_ADMIN` if it would leave no enabled administrator. |
-| GET | `/admin/devices` | 🛡 | Devices with platform, app version, last IP, last seen, blocked, `signedInUsers`. |
-| PATCH/DELETE | `/admin/devices/{id}` | 🛡 | `{ name?, blocked? }` — blocking revokes every token on the device and refuses new logins from it; DELETE forgets the device. |
+There is no sign-in. Every request is the single household profile (`Viewer.HOUSEHOLD`); watch progress and history belong to it. The `/auth/*`, `/me` (profile/password), `/admin/users*` and `/admin/devices*` endpoints do not exist.
+
+| Method | Path | Purpose |
+|---|---|---|
+| PATCH | `/me/preferences` | Default audio/subtitle language, autoplay next episode, max streaming quality. *(Planned, milestone 2.7.)* |
 
 All `/admin/**` endpoints answer only requests from the server PC itself unless the `security.adminLocalhostOnly` setting is turned off (`403 ADMIN_LOCALHOST_ONLY`).
 
@@ -66,10 +56,11 @@ All `/admin/**` endpoints answer only requests from the server PC itself unless 
 | GET | `/items/{id}` | Full detail: `ItemDetail` (below). |
 | GET | `/items/{id}/seasons` | Seasons of a show with episode counts and unwatched counts. |
 | GET | `/items/{id}/episodes?season=` | Episodes with thumbnails, runtime, progress, played flag. |
-| GET | `/items/{id}/next-up` | Next episode to play for the current user (resume if partially watched, else next unwatched). |
-| GET | `/items/{id}/similar` | Recommendations from the local library (shared genres/people, weighted by user history). |
+| GET | `/items/{id}/next-up` | Next episode to play for the household profile (resume if partially watched, else next unwatched). |
+| GET | `/items/{id}/similar` | Recommendations from the local library (shared genres/people, weighted by watch history). |
 | GET | `/genres?category=` | Genres with item counts. |
 | GET | `/people/{id}` | Person + their items in the library. |
+| GET | `/items/{id}/thumbnail?w=320\|640\|1280` | Frame-grab JPEG extracted with FFmpeg and cached (shows/seasons use their first episode). Used until provider artwork exists. *(Implemented.)* |
 | GET | `/images/{imageKey}?w=342&sig=` | Resized WebP image, `Cache-Control: public, max-age=31536000, immutable` (key is content-addressed). |
 
 **ItemCard** (used in all lists — small on purpose):
@@ -105,7 +96,7 @@ All `/admin/**` endpoints answer only requests from the server PC itself unless 
 
 ### 8.1 Start a session (the decision API)
 
-`POST /playback/sessions` 👤
+`POST /playback/sessions`
 
 ```json
 {
@@ -184,9 +175,9 @@ URL signature: `sig = base64url(HMAC-SHA256(serverSecret, sessionId | path-prefi
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/admin/dashboard` | `{ server: { uptime, version, addresses: ["192.168.1.20"], port, discoveryActive }, cpu: { percent, cores }, memory: { usedBytes, totalBytes, jvmHeapUsed }, disks: [{ mount, usedBytes, totalBytes }], network: { rxBytesPerSec, txBytesPerSec }, sessions: { active, directPlay, directStream, transcode }, scan: ScanJob \| null }` |
-| GET | `/admin/sessions` | Active sessions: user, device, item, method + reasons, position, bitrate, FFmpeg speed/fps. |
+| GET | `/admin/sessions` | Active sessions: item, method + reasons, position, bitrate, FFmpeg speed/fps. |
 | DELETE | `/admin/sessions/{id}` | Terminate a stream. |
-| GET/PATCH | `/admin/settings` | Grouped settings: `server` (name, port), `network` (discovery, allowed subnets), `streaming` (max concurrent streams, per-user bitrate cap), `transcoding` (max concurrent, hardware accel `NONE\|NVENC\|QSV\|AMF`, preset, temp dir, segment length), `metadata` (TMDB API key, TVmaze on/off, language, refresh interval), `playback` (played threshold %). |
+| GET/PATCH | `/admin/settings` | Grouped settings: `server` (name, port), `network` (discovery, allowed subnets), `streaming` (max concurrent streams, bitrate cap), `transcoding` (max concurrent, hardware accel `NONE\|NVENC\|QSV\|AMF`, preset, temp dir, segment length), `metadata` (TMDB API key, TVmaze on/off, language, refresh interval), `playback` (played threshold %). |
 | GET | `/admin/transcoding/capabilities` | Detected FFmpeg version, available encoders, hardware-accel self-test result. |
 | GET | `/admin/logs?level=&since=&cursor=` | Structured log lines. |
 | POST | `/admin/search/reindex` | Rebuild search index. |
@@ -194,16 +185,16 @@ URL signature: `sig = base64url(HMAC-SHA256(serverSecret, sessionId | path-prefi
 
 ## 11. Real-time events (SSE)
 
-`GET /events` 👤 (`text/event-stream`, heartbeat comment every 15 s). Admin-only events are only delivered to admins.
+`GET /events` (`text/event-stream`, heartbeat comment every 15 s). Scan, session and stats events are meant for the admin console on the server PC.
 
 | Event | Payload | Audience |
 |---|---|---|
-| `scan.progress` | `{ scanJobId, libraryId, phase, filesDone, filesTotal, currentPath? }` (throttled to 2/s) | 🛡 |
-| `scan.completed` | `ScanJob` summary | 🛡 |
-| `library.changed` | `{ libraryId, addedItemIds[], updatedItemIds[], removedItemIds[] }` | 👤 (clients invalidate queries) |
-| `progress.updated` | `{ itemId, positionMs, played }` | 👤 that user only (cross-device sync) |
-| `session.started` / `session.updated` / `session.ended` | Session summary | 🛡 |
-| `server.stats` | Same shape as dashboard (every 2 s while an admin is subscribed) | 🛡 |
+| `scan.progress` | `{ scanJobId, libraryId, phase, filesDone, filesTotal, currentPath? }` (throttled to 2/s) | admin console |
+| `scan.completed` | `ScanJob` summary | admin console |
+| `library.changed` | `{ libraryId, addedItemIds[], updatedItemIds[], removedItemIds[] }` | all clients (invalidate queries) |
+| `progress.updated` | `{ itemId, positionMs, played }` | all clients (cross-device sync) |
+| `session.started` / `session.updated` / `session.ended` | Session summary | admin console |
+| `server.stats` | Same shape as dashboard (every 2 s while an admin is subscribed) | admin console |
 
 ## 12. Discovery (non-HTTP)
 

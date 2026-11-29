@@ -15,21 +15,19 @@ class SystemApiIntegrationTests extends IntegrationTestSupport {
 
     @Test
     void infoIsPublicAndReturnsPersistedStableIdentity() {
-        adminToken(); // ensure setup happened, so setupRequired is deterministic
-        JsonNode first = http.get("/api/v1/system/info", null).body();
-        JsonNode second = http.get("/api/v1/system/info", null).body();
+        JsonNode first = http.get("/api/v1/system/info").body();
+        JsonNode second = http.get("/api/v1/system/info").body();
 
         assertThat(first.get("serverId").asString()).matches("[0-9a-f-]{36}");
         assertThat(first.get("serverName").asString()).startsWith("Nexus");
         assertThat(first.get("version").asString()).isNotBlank();
-        assertThat(first.get("setupRequired").asBoolean()).isFalse();
         assertThat(second).isEqualTo(first);
         assertThat(settings.get("server.id", String.class)).contains(first.get("serverId").asString());
     }
 
     @Test
     void healthIsPublicAndReportsDatabaseUp() {
-        var response = http.get("/api/v1/system/health", null);
+        var response = http.get("/api/v1/system/health");
 
         assertThat(response.status()).isEqualTo(200);
         assertThat(response.body().get("status").asString()).isEqualTo("UP");
@@ -37,22 +35,17 @@ class SystemApiIntegrationTests extends IntegrationTestSupport {
     }
 
     @Test
-    void unknownRouteRequiresAuthenticationThenReturnsNotFound() {
-        var anonymous = http.request("GET", "/api/v1/does-not-exist").header("Accept", "application/json").send();
-        assertThat(anonymous.status()).isEqualTo(401);
-        assertThat(anonymous.header("Content-Type")).startsWith("application/problem+json");
-        assertThat(anonymous.code()).isEqualTo("UNAUTHORIZED");
-        assertThat(anonymous.body().get("requestId").asString()).isEqualTo(anonymous.header("X-Request-Id"));
-
-        var authenticated = http.request("GET", "/api/v1/does-not-exist")
-                .bearer(adminToken()).header("Accept", "application/json").send();
-        assertThat(authenticated.status()).isEqualTo(404);
-        assertThat(authenticated.code()).isEqualTo("NOT_FOUND");
+    void unknownRouteReturnsProblemNotFound() {
+        var response = http.request("GET", "/api/v1/does-not-exist").header("Accept", "application/json").send();
+        assertThat(response.status()).isEqualTo(404);
+        assertThat(response.header("Content-Type")).startsWith("application/problem+json");
+        assertThat(response.code()).isEqualTo("NOT_FOUND");
+        assertThat(response.body().get("requestId").asString()).isEqualTo(response.header("X-Request-Id"));
     }
 
     @Test
     void nonApiPathsAreDeniedByDefault() {
-        assertThat(http.get("/actuator", adminToken()).status()).isEqualTo(403);
+        assertThat(http.get("/actuator").status()).isEqualTo(403);
     }
 
     @Test

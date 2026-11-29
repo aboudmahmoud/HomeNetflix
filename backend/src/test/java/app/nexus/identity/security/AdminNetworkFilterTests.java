@@ -24,7 +24,7 @@ class AdminNetworkFilterTests {
     @Test
     void rejectsAdminRequestsFromLanByDefault() throws Exception {
         when(settings.get(AdminNetworkFilter.SETTING_KEY, Boolean.class)).thenReturn(Optional.empty());
-        MockHttpServletResponse response = run("/api/v1/admin/users", "192.168.1.20");
+        MockHttpServletResponse response = run("/api/v1/admin/libraries", "192.168.1.20");
 
         assertThat(response.getStatus()).isEqualTo(403);
         assertThat(response.getContentAsString()).contains("ADMIN_LOCALHOST_ONLY");
@@ -34,20 +34,20 @@ class AdminNetworkFilterTests {
     void allowsAdminRequestsFromLoopback() throws Exception {
         when(settings.get(AdminNetworkFilter.SETTING_KEY, Boolean.class)).thenReturn(Optional.empty());
 
-        assertThat(run("/api/v1/admin/users", "127.0.0.1").getStatus()).isEqualTo(200);
-        assertThat(run("/api/v1/admin/users", "0:0:0:0:0:0:0:1").getStatus()).isEqualTo(200);
+        assertThat(run("/api/v1/admin/libraries", "127.0.0.1").getStatus()).isEqualTo(200);
+        assertThat(run("/api/v1/admin/libraries", "0:0:0:0:0:0:0:1").getStatus()).isEqualTo(200);
     }
 
     @Test
     void allowsLanAdminWhenSettingDisabled() throws Exception {
         when(settings.get(AdminNetworkFilter.SETTING_KEY, Boolean.class)).thenReturn(Optional.of(false));
 
-        assertThat(run("/api/v1/admin/users", "192.168.1.20").getStatus()).isEqualTo(200);
+        assertThat(run("/api/v1/admin/libraries", "192.168.1.20").getStatus()).isEqualTo(200);
     }
 
     @Test
     void ignoresNonAdminPaths() throws Exception {
-        assertThat(run("/api/v1/me", "192.168.1.20").getStatus()).isEqualTo(200);
+        assertThat(run("/api/v1/home", "192.168.1.20").getStatus()).isEqualTo(200);
         assertThat(run("/api/v1/administrator", "192.168.1.20").getStatus()).isEqualTo(200);
     }
 

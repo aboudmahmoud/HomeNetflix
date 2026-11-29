@@ -16,7 +16,7 @@ import app.nexus.system.SettingsService;
 
 /**
  * When {@value #SETTING_KEY} is on (the default), {@code /api/v1/admin/**} only answers requests from the host
- * itself: the desktop app is the admin console, and a stolen admin token is useless from another machine.
+ * itself, so other devices on the network can watch but cannot add or browse folders on this PC.
  */
 public class AdminNetworkFilter extends OncePerRequestFilter {
 

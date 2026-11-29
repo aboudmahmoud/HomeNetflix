@@ -8,7 +8,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,6 +40,10 @@ public final class TestHttp {
             return raw.body() == null || raw.body().isEmpty() ? json.nullNode() : json.readTree(raw.body());
         }
 
+        public String text() {
+            return raw.body();
+        }
+
         public String header(String name) {
             return raw.headers().firstValue(name).orElse(null);
         }
@@ -59,24 +62,20 @@ public final class TestHttp {
         return new Request(method, path);
     }
 
-    public Response get(String path, String token) {
-        return request("GET", path).bearer(token).send();
+    public Response get(String path) {
+        return request("GET", path).send();
     }
 
-    public Response post(String path, Object body, String token) {
-        return request("POST", path).bearer(token).json(body).send();
+    public Response post(String path, Object body) {
+        return request("POST", path).json(body).send();
     }
 
-    public Response patch(String path, Object body, String token) {
-        return request("PATCH", path).bearer(token).json(body).send();
+    public Response patch(String path, Object body) {
+        return request("PATCH", path).json(body).send();
     }
 
-    public Response delete(String path, String token) {
-        return request("DELETE", path).bearer(token).send();
-    }
-
-    public static Map<String, Object> device(String name, String platform) {
-        return Map.of("uuid", UUID.randomUUID().toString(), "name", name, "platform", platform, "appVersion", "test");
+    public Response delete(String path) {
+        return request("DELETE", path).send();
     }
 
     public final class Request {
@@ -88,13 +87,6 @@ public final class TestHttp {
         private Request(String method, String path) {
             this.method = method;
             this.path = path;
-        }
-
-        public Request bearer(String token) {
-            if (token != null) {
-                headers.put("Authorization", "Bearer " + token);
-            }
-            return this;
         }
 
         public Request header(String name, String value) {

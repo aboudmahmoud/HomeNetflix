@@ -18,10 +18,11 @@ class OpenApiContractTests extends IntegrationTestSupport {
 
     @Test
     void committedContractMatchesGeneratedSpec() throws IOException {
-        JsonNode generated = http.get("/api/v1/openapi.json", null).body();
+        JsonNode generated = http.get("/api/v1/openapi.json").body();
         assertThat(generated.path("info").path("title").asString()).isEqualTo("NEXUS API");
         assertThat(generated.path("paths").has("/api/v1/system/info")).isTrue();
-        assertThat(generated.path("paths").has("/api/v1/auth/login")).isTrue();
+        assertThat(generated.path("paths").has("/api/v1/home")).isTrue();
+        assertThat(generated.path("paths").has("/api/v1/auth/login")).isFalse();
 
         Path contractFile = Path.of(System.getProperty("nexus.openapi.file", "../shared/api/openapi.json"));
         boolean update = Boolean.parseBoolean(System.getProperty("nexus.openapi.update", "false"));

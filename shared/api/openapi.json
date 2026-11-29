@@ -12,13 +12,46 @@
     "description" : "Server identity and health",
     "name" : "System"
   }, {
-    "description" : "First-run setup, sign-in, profiles and the current session",
-    "name" : "Authentication"
+    "description" : "Browse, details, home rows, search and thumbnails",
+    "name" : "Catalog"
+  }, {
+    "description" : "Start, steer and stop playback; the server decides how the file is delivered",
+    "name" : "Playback"
+  }, {
+    "description" : "Watched state and history of the signed-in profile",
+    "name" : "Progress"
   } ],
   "paths" : {
-    "/api/v1/admin/devices" : {
+    "/api/v1/admin/filesystem/browse" : {
       "get" : {
-        "operationId" : "listDevices",
+        "operationId" : "browse",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BrowseResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Sub-folders of a folder on the server PC (hidden and system folders are omitted)",
+        "tags" : [ "Admin: libraries and scanning" ]
+      }
+    },
+    "/api/v1/admin/filesystem/roots" : {
+      "get" : {
+        "operationId" : "roots",
         "responses" : {
           "200" : {
             "content" : {
@@ -26,7 +59,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/DeviceResponse"
+                    "$ref" : "#/components/schemas/DriveResponse"
                   }
                 }
               }
@@ -34,70 +67,13 @@
             "description" : "OK"
           }
         },
-        "summary" : "List devices with the profiles signed in on each",
-        "tags" : [ "Admin: users and devices" ]
+        "summary" : "Drives on the server PC with capacity and free space",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/admin/devices/{id}" : {
-      "delete" : {
-        "operationId" : "deleteDevice",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        },
-        "summary" : "Forget a device and sign out all its profiles",
-        "tags" : [ "Admin: users and devices" ]
-      },
-      "patch" : {
-        "operationId" : "updateDevice",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UpdateDeviceRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DeviceResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Rename, block or unblock a device",
-        "tags" : [ "Admin: users and devices" ]
-      }
-    },
-    "/api/v1/admin/users" : {
+    "/api/v1/admin/libraries" : {
       "get" : {
-        "operationId" : "listUsers",
+        "operationId" : "list",
         "responses" : {
           "200" : {
             "content" : {
@@ -105,7 +81,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/UserResponse"
+                    "$ref" : "#/components/schemas/LibraryResponse"
                   }
                 }
               }
@@ -113,16 +89,16 @@
             "description" : "OK"
           }
         },
-        "summary" : "List all users",
-        "tags" : [ "Admin: users and devices" ]
+        "summary" : "List libraries with their folders",
+        "tags" : [ "Admin: libraries and scanning" ]
       },
       "post" : {
-        "operationId" : "createUser",
+        "operationId" : "create",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CreateUserRequest"
+                "$ref" : "#/components/schemas/CreateLibraryRequest"
               }
             }
           },
@@ -133,20 +109,42 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/UserResponse"
+                  "$ref" : "#/components/schemas/LibraryResponse"
                 }
               }
             },
             "description" : "Created"
           }
         },
-        "summary" : "Create a user profile",
-        "tags" : [ "Admin: users and devices" ]
+        "summary" : "Create a library; scans it immediately unless scanNow=false",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/admin/users/{id}" : {
+    "/api/v1/admin/libraries/scan" : {
+      "post" : {
+        "operationId" : "scanAll",
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ScanJobResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Queue a scan of every library",
+        "tags" : [ "Admin: libraries and scanning" ]
+      }
+    },
+    "/api/v1/admin/libraries/{id}" : {
       "delete" : {
-        "operationId" : "deleteUser",
+        "operationId" : "delete",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -161,11 +159,11 @@
             "description" : "No Content"
           }
         },
-        "summary" : "Delete a user and their watch history",
-        "tags" : [ "Admin: users and devices" ]
+        "summary" : "Remove a library from Nexus (files on disk are never touched)",
+        "tags" : [ "Admin: libraries and scanning" ]
       },
       "patch" : {
-        "operationId" : "updateUser",
+        "operationId" : "rename",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -179,7 +177,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/UpdateUserRequest"
+                "$ref" : "#/components/schemas/RenameLibraryRequest"
               }
             }
           },
@@ -190,61 +188,125 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/UserResponse"
+                  "$ref" : "#/components/schemas/LibraryResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "summary" : "Update a user profile",
-        "tags" : [ "Admin: users and devices" ]
+        "summary" : "Rename a library",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/auth/login" : {
+    "/api/v1/admin/libraries/{id}/folders" : {
       "post" : {
-        "operationId" : "login",
+        "operationId" : "addFolder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/LoginRequest"
+                "$ref" : "#/components/schemas/AddFolderRequest"
               }
             }
           },
           "required" : true
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SessionResponse"
+                  "$ref" : "#/components/schemas/LibraryResponse"
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created"
           }
         },
-        "summary" : "Sign in with username and password; registers or updates the device",
-        "tags" : [ "Authentication" ]
+        "summary" : "Add a folder to a library",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/auth/logout" : {
-      "post" : {
-        "operationId" : "logout",
+    "/api/v1/admin/libraries/{id}/folders/{folderId}" : {
+      "delete" : {
+        "operationId" : "removeFolder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "folderId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
-          "200" : {
-            "description" : "OK"
+          "204" : {
+            "description" : "No Content"
           }
         },
-        "summary" : "Revoke the current token",
-        "tags" : [ "Authentication" ]
+        "summary" : "Remove a folder from a library (files on disk are never touched)",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/auth/profiles" : {
+    "/api/v1/admin/libraries/{id}/scan" : {
+      "post" : {
+        "operationId" : "scan",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScanJobResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Queue a scan (returns the already queued/running job if there is one)",
+        "tags" : [ "Admin: libraries and scanning" ]
+      }
+    },
+    "/api/v1/admin/scan-jobs" : {
       "get" : {
-        "operationId" : "profiles",
+        "operationId" : "scanJobs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -252,7 +314,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/ProfileResponse"
+                    "$ref" : "#/components/schemas/ScanJobResponse"
                   }
                 }
               }
@@ -260,66 +322,454 @@
             "description" : "OK"
           }
         },
-        "summary" : "Profiles for the \"Who's watching?\" picker on a signed-in device",
-        "tags" : [ "Authentication" ]
+        "summary" : "Recent scan jobs, newest first, with live progress",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/auth/switch-profile" : {
-      "post" : {
-        "operationId" : "switchProfile",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SwitchProfileRequest"
-              }
-            }
-          },
-          "required" : true
-        },
+    "/api/v1/admin/scan-jobs/{id}" : {
+      "delete" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/SessionResponse"
-                }
-              }
-            },
-            "description" : "OK"
+          "202" : {
+            "description" : "Accepted"
           }
         },
-        "summary" : "Switch this device to another profile (PIN required if the profile has one)",
-        "tags" : [ "Authentication" ]
+        "summary" : "Cancel a queued or running scan",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/me" : {
+    "/api/v1/admin/scan-jobs/{id}/issues" : {
       "get" : {
-        "operationId" : "me",
+        "operationId" : "issues",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/MeResponse"
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ScanIssueResponse"
+                  }
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "summary" : "The signed-in profile and device",
-        "tags" : [ "Authentication" ]
+        "summary" : "Files that could not be read or analysed during a scan",
+        "tags" : [ "Admin: libraries and scanning" ]
       }
     },
-    "/api/v1/me/password" : {
+    "/api/v1/home" : {
+      "get" : {
+        "operationId" : "home",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/HomeRow"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Home screen rows for the signed-in profile (only non-empty rows are returned)",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/items" : {
+      "get" : {
+        "operationId" : "items",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "title"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Page"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Browse movies and shows with filters, sorting and cursor pagination",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/items/{id}" : {
+      "get" : {
+        "operationId" : "item",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ItemDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Title details with the profile's progress; files and tracks for movies/episodes, seasons and next-up for shows",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/items/{id}/episodes" : {
+      "get" : {
+        "operationId" : "episodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "season",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EpisodeSummary"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Episodes of a show with the profile's progress, optionally for one season",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/items/{id}/next-up" : {
+      "get" : {
+        "operationId" : "nextUp",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EpisodeRef"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "The episode \"Play\" should start for a show (in progress, next unwatched, or the first)",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/items/{id}/seasons" : {
+      "get" : {
+        "operationId" : "seasons",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SeasonSummary"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Seasons of a show",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/items/{id}/thumbnail" : {
+      "get" : {
+        "operationId" : "thumbnail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "w",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 640
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Frame-grab thumbnail (JPEG) for a title; w = 320, 640 or 1280",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/me/continue-watching" : {
+      "get" : {
+        "operationId" : "continueWatching",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ItemCard"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Partially watched movies and the next episode of shows in progress",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/me/history" : {
+      "get" : {
+        "operationId" : "history",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/HistoryEntry"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Watch history, newest first",
+        "tags" : [ "Progress" ]
+      }
+    },
+    "/api/v1/me/played/{itemId}" : {
+      "delete" : {
+        "operationId" : "markUnplayed",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Mark unwatched (for a show or season: all its episodes)",
+        "tags" : [ "Progress" ]
+      },
       "post" : {
-        "operationId" : "changePassword",
+        "operationId" : "markPlayed",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "itemId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Mark a movie or episode watched (for a show or season: all its episodes)",
+        "tags" : [ "Progress" ]
+      }
+    },
+    "/api/v1/playback/sessions" : {
+      "post" : {
+        "operationId" : "start",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ChangePasswordRequest"
+                "$ref" : "#/components/schemas/StartRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionView"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Start playback: returns the decision, the stream URL, tracks, qualities and the next episode",
+        "tags" : [ "Playback" ]
+      }
+    },
+    "/api/v1/playback/sessions/{id}" : {
+      "patch" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateRequest"
               }
             }
           },
@@ -327,11 +777,245 @@
         },
         "responses" : {
           "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SessionView"
+                }
+              }
+            },
             "description" : "OK"
           }
         },
-        "summary" : "Change own password; signs out all other devices",
-        "tags" : [ "Authentication" ]
+        "summary" : "Seek outside the produced range, or change audio track or quality (restarts the stream)",
+        "tags" : [ "Playback" ]
+      }
+    },
+    "/api/v1/playback/sessions/{id}/heartbeat" : {
+      "post" : {
+        "operationId" : "heartbeat",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HeartbeatRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Report the position every ~10 s and on pause; saves progress and keeps the stream alive",
+        "tags" : [ "Playback" ]
+      }
+    },
+    "/api/v1/playback/sessions/{id}/stop" : {
+      "post" : {
+        "operationId" : "stop",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StopRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Stop playback: saves the final position (marks played at 90%) and frees server resources",
+        "tags" : [ "Playback" ]
+      }
+    },
+    "/api/v1/search" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ItemCard"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Instant search across movie and show titles",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/stream/{sessionId}/{token}/file" : {
+      "get" : {
+        "operationId" : "original",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "sessionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Direct play: the original file with HTTP Range support",
+        "tags" : [ "Playback" ]
+      }
+    },
+    "/api/v1/stream/{sessionId}/{token}/g{generation}/{name}" : {
+      "get" : {
+        "operationId" : "hls",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "sessionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "generation",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "path",
+          "name" : "name",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "HLS playlist, init segment and media segments of a stream generation",
+        "tags" : [ "Playback" ]
+      }
+    },
+    "/api/v1/stream/{sessionId}/{token}/subtitles/{streamId}.vtt" : {
+      "get" : {
+        "operationId" : "subtitle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "sessionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "streamId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A text subtitle track converted to WebVTT (cue times relative to the start of the file)",
+        "tags" : [ "Playback" ]
       }
     },
     "/api/v1/system/health" : {
@@ -371,150 +1055,287 @@
         "summary" : "Public server identity, used by discovery and the connect screen",
         "tags" : [ "System" ]
       }
-    },
-    "/api/v1/system/setup" : {
-      "post" : {
-        "operationId" : "setup",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SetupRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/SessionResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          }
-        },
-        "summary" : "Create the first administrator (only while no users exist, only from the server PC)",
-        "tags" : [ "Authentication" ]
-      }
     }
   },
   "components" : {
     "schemas" : {
-      "ChangePasswordRequest" : {
+      "AddFolderRequest" : {
         "type" : "object",
         "properties" : {
-          "currentPassword" : {
+          "path" : {
             "type" : "string",
-            "maxLength" : 256,
+            "maxLength" : 1024,
             "minLength" : 0
-          },
-          "newPassword" : {
-            "type" : "string",
-            "maxLength" : 256,
-            "minLength" : 8
           }
         },
-        "required" : [ "currentPassword", "newPassword" ]
+        "required" : [ "path" ]
       },
-      "CreateUserRequest" : {
+      "AudioOption" : {
         "type" : "object",
         "properties" : {
-          "displayName" : {
-            "type" : "string",
-            "maxLength" : 64,
-            "minLength" : 0
+          "channels" : {
+            "type" : "integer",
+            "format" : "int32"
           },
-          "maxContentRating" : {
-            "type" : "string",
-            "maxLength" : 16,
-            "minLength" : 0
+          "codec" : {
+            "type" : "string"
           },
-          "password" : {
-            "type" : "string",
-            "maxLength" : 256,
-            "minLength" : 8
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
           },
-          "pin" : {
-            "type" : "string",
-            "pattern" : "\\d{4,6}"
+          "language" : {
+            "type" : "string"
           },
-          "role" : {
-            "type" : "string",
-            "enum" : [ "ADMIN", "USER" ]
+          "selected" : {
+            "type" : "boolean"
           },
-          "username" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "[A-Za-z0-9._-]{3,32}"
+          "title" : {
+            "type" : "string"
           }
-        },
-        "required" : [ "displayName", "password", "role", "username" ]
+        }
       },
-      "DeviceInfo" : {
+      "BrowseResponse" : {
         "type" : "object",
         "properties" : {
-          "appVersion" : {
+          "directories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DirectoryEntry"
+            }
+          },
+          "parent" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "truncated" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "CreateLibraryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
             "type" : "string",
-            "maxLength" : 32,
-            "minLength" : 0
+            "enum" : [ "MOVIES", "SHOWS", "ANIME", "MIXED" ]
+          },
+          "defaultCategory" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV", "ANIME", "ANIMATION", "CARTOON", "DOCUMENTARY", "OTHER" ]
+          },
+          "folders" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "minLength" : 1
+            },
+            "maxItems" : 32,
+            "minItems" : 1
           },
           "name" : {
             "type" : "string",
             "maxLength" : 64,
             "minLength" : 0
           },
-          "platform" : {
-            "type" : "string",
-            "enum" : [ "WEB", "WINDOWS", "ANDROID", "IOS" ]
-          },
-          "uuid" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "[A-Za-z0-9-]{8,64}"
+          "scanNow" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "name", "platform", "uuid" ]
+        "required" : [ "contentType", "folders", "name" ]
       },
-      "DeviceResponse" : {
+      "DeviceProfileRequest" : {
+        "type" : "object",
+        "description" : "What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls.",
+        "properties" : {
+          "audioCodecs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "containers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "maxHeight" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "protocols" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "videoCodecs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "DirectoryEntry" : {
         "type" : "object",
         "properties" : {
-          "appVersion" : {
+          "name" : {
             "type" : "string"
           },
-          "blocked" : {
-            "type" : "boolean"
+          "path" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DriveResponse" : {
+        "type" : "object",
+        "properties" : {
+          "freeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
           },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
+          "path" : {
+            "type" : "string"
+          },
+          "totalBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "EpisodeRef" : {
+        "type" : "object",
+        "properties" : {
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "id" : {
             "type" : "integer",
             "format" : "int64"
           },
-          "lastIp" : {
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EpisodeSummary" : {
+        "type" : "object",
+        "properties" : {
+          "absoluteNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "airDate" : {
             "type" : "string"
           },
-          "lastSeenAt" : {
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "episodeNumberEnd" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "played" : {
+            "type" : "boolean"
+          },
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "resolution" : {
+            "type" : "string"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FileDetail" : {
+        "type" : "object",
+        "properties" : {
+          "audio" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StreamView"
+            }
+          },
+          "container" : {
+            "type" : "string"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fileName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "subtitles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StreamView"
+            }
+          },
+          "versionLabel" : {
+            "type" : "string"
+          },
+          "video" : {
+            "$ref" : "#/components/schemas/VideoDetail"
+          }
+        }
+      },
+      "FolderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastAvailableAt" : {
             "type" : "string",
             "format" : "date-time"
           },
-          "name" : {
+          "path" : {
             "type" : "string"
-          },
-          "platform" : {
-            "type" : "string",
-            "enum" : [ "WEB", "WINDOWS", "ANDROID", "IOS" ]
-          },
-          "signedInUsers" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
           }
         }
       },
@@ -529,115 +1350,596 @@
           }
         }
       },
-      "LoginRequest" : {
+      "HeartbeatRequest" : {
         "type" : "object",
         "properties" : {
-          "device" : {
-            "$ref" : "#/components/schemas/DeviceInfo"
+          "paused" : {
+            "type" : "boolean"
           },
-          "password" : {
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "positionMs" ]
+      },
+      "HistoryEntry" : {
+        "type" : "object",
+        "properties" : {
+          "completed" : {
+            "type" : "boolean"
+          },
+          "endPositionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "endedAt" : {
+            "type" : "string"
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "showTitle" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "HomeRow" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemCard"
+            }
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ItemCard" : {
+        "type" : "object",
+        "properties" : {
+          "addedAt" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "episodeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "progress" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "resolution" : {
+            "type" : "string"
+          },
+          "seasonCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "subtitle" : {
+            "type" : "string"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ItemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "addedAt" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FileDetail"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nextUp" : {
+            "$ref" : "#/components/schemas/EpisodeRef"
+          },
+          "originalTitle" : {
+            "type" : "string"
+          },
+          "overview" : {
+            "type" : "string"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/UserProgress"
+          },
+          "runtimeMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seasons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SeasonSummary"
+            }
+          },
+          "showId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "showTitle" : {
+            "type" : "string"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "LibraryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
             "type" : "string",
-            "maxLength" : 256,
-            "minLength" : 0
+            "enum" : [ "MOVIES", "SHOWS", "ANIME", "MIXED" ]
           },
-          "username" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "defaultCategory" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV", "ANIME", "ANIMATION", "CARTOON", "DOCUMENTARY", "OTHER" ]
+          },
+          "folders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FolderResponse"
+            }
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastScanAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "NextEpisode" : {
+        "type" : "object",
+        "properties" : {
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "resumePositionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Page" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemCard"
+            }
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "QualityOption" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "maxBitrate" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "selected" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RenameLibraryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
             "type" : "string",
             "maxLength" : 64,
             "minLength" : 0
           }
         },
-        "required" : [ "device", "password", "username" ]
+        "required" : [ "name" ]
       },
-      "MeResponse" : {
+      "ScanIssueResponse" : {
         "type" : "object",
         "properties" : {
-          "device" : {
-            "$ref" : "#/components/schemas/DeviceResponse"
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
           },
-          "user" : {
-            "$ref" : "#/components/schemas/UserResponse"
+          "message" : {
+            "type" : "string"
+          },
+          "relativePath" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
           }
         }
       },
-      "ProfileResponse" : {
+      "ScanJobResponse" : {
         "type" : "object",
-        "description" : "Entry for the \"Who's watching?\" picker. requiresPassword: admin profile without a PIN, which cannot be quick-switched to.",
         "properties" : {
-          "displayName" : {
+          "errorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "filesAdded" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "filesDone" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "filesRemoved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "filesTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "filesUpdated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "finishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "libraryId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "phase" : {
             "type" : "string"
           },
-          "hasPin" : {
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "trigger" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SeasonSummary" : {
+        "type" : "object",
+        "properties" : {
+          "episodeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SessionView" : {
+        "type" : "object",
+        "properties" : {
+          "audioTracks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AudioOption"
+            }
+          },
+          "displayTitle" : {
+            "type" : "string"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "nextEpisode" : {
+            "$ref" : "#/components/schemas/NextEpisode"
+          },
+          "protocol" : {
+            "type" : "string"
+          },
+          "qualities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/QualityOption"
+            }
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "sessionId" : {
+            "type" : "string"
+          },
+          "showId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "startPositionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "streamOffsetMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "streamUrl" : {
+            "type" : "string"
+          },
+          "subtitles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SubtitleOption"
+            }
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "video" : {
+            "$ref" : "#/components/schemas/VideoInfo"
+          }
+        }
+      },
+      "StartRequest" : {
+        "type" : "object",
+        "description" : "mediaItemId may be a movie, an episode, or a show (plays its next-up episode). startPositionMs null = resume from saved progress. maxBitrate null/0 = original quality.",
+        "properties" : {
+          "audioStreamIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deviceProfile" : {
+            "$ref" : "#/components/schemas/DeviceProfileRequest"
+          },
+          "maxBitrate" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "mediaFileId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mediaItemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "startPositionMs" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "deviceProfile", "mediaItemId" ]
+      },
+      "StopRequest" : {
+        "type" : "object",
+        "properties" : {
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "positionMs" ]
+      },
+      "StreamView" : {
+        "type" : "object",
+        "properties" : {
+          "channelLayout" : {
+            "type" : "string"
+          },
+          "channels" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "codec" : {
+            "type" : "string"
+          },
+          "external" : {
+            "type" : "boolean"
+          },
+          "forced" : {
+            "type" : "boolean"
+          },
+          "hearingImpaired" : {
             "type" : "boolean"
           },
           "id" : {
             "type" : "integer",
             "format" : "int64"
           },
-          "requiresPassword" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "isDefault" : {
             "type" : "boolean"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "textSubtitle" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
           }
         }
       },
-      "SessionResponse" : {
+      "SubtitleOption" : {
         "type" : "object",
-        "description" : "accessToken is null for WEB devices: the web app receives it only as an HttpOnly cookie.",
         "properties" : {
-          "accessToken" : {
+          "codec" : {
             "type" : "string"
           },
-          "device" : {
-            "$ref" : "#/components/schemas/DeviceResponse"
+          "external" : {
+            "type" : "boolean"
           },
-          "tokenType" : {
-            "type" : "string"
+          "forced" : {
+            "type" : "boolean"
           },
-          "user" : {
-            "$ref" : "#/components/schemas/UserResponse"
-          }
-        }
-      },
-      "SetupRequest" : {
-        "type" : "object",
-        "properties" : {
-          "device" : {
-            "$ref" : "#/components/schemas/DeviceInfo"
+          "hearingImpaired" : {
+            "type" : "boolean"
           },
-          "displayName" : {
-            "type" : "string",
-            "maxLength" : 64,
-            "minLength" : 0
-          },
-          "password" : {
-            "type" : "string",
-            "maxLength" : 256,
-            "minLength" : 8
-          },
-          "serverName" : {
-            "type" : "string",
-            "maxLength" : 64,
-            "minLength" : 0
-          },
-          "username" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "[A-Za-z0-9._-]{3,32}"
-          }
-        },
-        "required" : [ "device", "displayName", "password", "username" ]
-      },
-      "SwitchProfileRequest" : {
-        "type" : "object",
-        "properties" : {
-          "pin" : {
-            "type" : "string",
-            "pattern" : "\\d{4,6}"
-          },
-          "userId" : {
+          "id" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "language" : {
+            "type" : "string"
+          },
+          "supported" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
           }
-        },
-        "required" : [ "userId" ]
+        }
       },
       "SystemInfoResponse" : {
         "type" : "object",
@@ -648,93 +1950,94 @@
           "serverName" : {
             "type" : "string"
           },
-          "setupRequired" : {
-            "type" : "boolean"
-          },
           "version" : {
             "type" : "string"
           }
         }
       },
-      "UpdateDeviceRequest" : {
+      "UpdateRequest" : {
         "type" : "object",
-        "description" : "Partial update. Blocking a device signs out every profile on it.",
+        "description" : "Restart the stream at positionMs with optional new audio track or quality (null = unchanged; maxBitrate 0 = original).",
         "properties" : {
-          "blocked" : {
-            "type" : "boolean"
+          "audioStreamIndex" : {
+            "type" : "integer",
+            "format" : "int32"
           },
-          "name" : {
-            "type" : "string",
-            "maxLength" : 64,
-            "minLength" : 1
+          "maxBitrate" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
           }
-        }
+        },
+        "required" : [ "positionMs" ]
       },
-      "UpdateUserRequest" : {
-        "type" : "object",
-        "description" : "Partial update. Omitted fields are unchanged. pin=\"\" removes the PIN; maxContentRating=\"\" removes the restriction. Changing the password or disabling signs the user out everywhere.",
-        "properties" : {
-          "disabled" : {
-            "type" : "boolean"
-          },
-          "displayName" : {
-            "type" : "string",
-            "maxLength" : 64,
-            "minLength" : 1
-          },
-          "maxContentRating" : {
-            "type" : "string",
-            "maxLength" : 16,
-            "minLength" : 0
-          },
-          "password" : {
-            "type" : "string",
-            "maxLength" : 256,
-            "minLength" : 8
-          },
-          "pin" : {
-            "type" : "string",
-            "pattern" : "(\\d{4,6})?"
-          },
-          "role" : {
-            "type" : "string",
-            "enum" : [ "ADMIN", "USER" ]
-          }
-        }
-      },
-      "UserResponse" : {
+      "UserProgress" : {
         "type" : "object",
         "properties" : {
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "disabled" : {
-            "type" : "boolean"
-          },
-          "displayName" : {
-            "type" : "string"
-          },
-          "hasPin" : {
-            "type" : "boolean"
-          },
-          "id" : {
+          "durationMs" : {
             "type" : "integer",
             "format" : "int64"
           },
-          "lastLoginAt" : {
-            "type" : "string",
-            "format" : "date-time"
+          "played" : {
+            "type" : "boolean"
           },
-          "maxContentRating" : {
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "VideoDetail" : {
+        "type" : "object",
+        "properties" : {
+          "bitDepth" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "codec" : {
             "type" : "string"
           },
-          "role" : {
-            "type" : "string",
-            "enum" : [ "ADMIN", "USER" ]
-          },
-          "username" : {
+          "hdr" : {
             "type" : "string"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "resolution" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "VideoInfo" : {
+        "type" : "object",
+        "properties" : {
+          "codec" : {
+            "type" : "string"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outputHeight" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "transcoded" : {
+            "type" : "boolean"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       }

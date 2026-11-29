@@ -1,45 +1,15 @@
 -- NEXUS initial schema. Design rationale: docs/02-database.md
 -- Timestamps: UTC ISO-8601 TEXT with millisecond precision ("2026-11-29T10:15:00.000Z"), lexicographically sortable.
 
--- ============================================================ identity
+-- ============================================================ profiles
+-- No accounts or sign-in. One household profile (id 1) is created here; progress and history are kept per
+-- profile so more profiles can be added later.
 CREATE TABLE users (
-  id                 INTEGER PRIMARY KEY,
-  username           TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  display_name       TEXT NOT NULL,
-  password_hash      TEXT NOT NULL,
-  pin_hash           TEXT,
-  role               TEXT NOT NULL CHECK (role IN ('ADMIN','USER')),
-  avatar_key         TEXT,
-  max_content_rating TEXT,
-  disabled           INTEGER NOT NULL DEFAULT 0,
-  created_at         TEXT NOT NULL,
-  last_login_at      TEXT
+  id           INTEGER PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  created_at   TEXT NOT NULL
 );
-
-CREATE TABLE devices (
-  id            INTEGER PRIMARY KEY,
-  device_uuid   TEXT NOT NULL UNIQUE,
-  name          TEXT NOT NULL,
-  platform      TEXT NOT NULL CHECK (platform IN ('WEB','WINDOWS','ANDROID','IOS')),
-  app_version   TEXT,
-  last_ip       TEXT,
-  last_seen_at  TEXT,
-  blocked       INTEGER NOT NULL DEFAULT 0,
-  created_at    TEXT NOT NULL
-);
-
-CREATE TABLE access_tokens (
-  id            INTEGER PRIMARY KEY,
-  token_hash    TEXT NOT NULL UNIQUE,
-  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  device_id     INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  created_at    TEXT NOT NULL,
-  last_used_at  TEXT,
-  expires_at    TEXT,
-  revoked_at    TEXT
-);
-CREATE INDEX ix_tokens_user ON access_tokens(user_id);
-CREATE INDEX ix_tokens_device ON access_tokens(device_id);
+INSERT INTO users (id, display_name, created_at) VALUES (1, 'Home', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
 
 -- ============================================================ libraries & scanning
 CREATE TABLE libraries (
@@ -242,7 +212,6 @@ CREATE INDEX ix_streams_file ON media_streams(media_file_id, type);
 CREATE TABLE playback_sessions (
   id                TEXT PRIMARY KEY,
   user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  device_id         INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
   media_item_id     INTEGER NOT NULL REFERENCES media_items(id) ON DELETE CASCADE,
   media_file_id     INTEGER NOT NULL REFERENCES media_files(id) ON DELETE CASCADE,
   method            TEXT NOT NULL CHECK (method IN ('DIRECT_PLAY','DIRECT_STREAM','TRANSCODE')),
@@ -276,7 +245,6 @@ CREATE TABLE watch_history (
   id              INTEGER PRIMARY KEY,
   user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   media_item_id   INTEGER NOT NULL REFERENCES media_items(id) ON DELETE CASCADE,
-  device_id       INTEGER REFERENCES devices(id) ON DELETE SET NULL,
   started_at      TEXT NOT NULL,
   ended_at        TEXT,
   end_position_ms INTEGER,

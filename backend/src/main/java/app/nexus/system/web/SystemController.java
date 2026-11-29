@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import app.nexus.system.ServerIdentityService;
-import app.nexus.system.SetupStatus;
 import app.nexus.system.ServerIdentityService.ServerIdentity;
 
 @RestController
@@ -29,12 +28,10 @@ class SystemController {
     private static final Logger log = LoggerFactory.getLogger(SystemController.class);
 
     private final ServerIdentityService identityService;
-    private final SetupStatus setupStatus;
     private final DataSource dataSource;
 
-    SystemController(ServerIdentityService identityService, SetupStatus setupStatus, DataSource dataSource) {
+    SystemController(ServerIdentityService identityService, DataSource dataSource) {
         this.identityService = identityService;
-        this.setupStatus = setupStatus;
         this.dataSource = dataSource;
     }
 
@@ -42,8 +39,7 @@ class SystemController {
     @Operation(summary = "Public server identity, used by discovery and the connect screen")
     SystemInfoResponse info() {
         ServerIdentity identity = identityService.identity();
-        return new SystemInfoResponse(identity.serverId(), identity.serverName(), identity.version(),
-                setupStatus.setupRequired());
+        return new SystemInfoResponse(identity.serverId(), identity.serverName(), identity.version());
     }
 
     @GetMapping("/health")
@@ -64,7 +60,7 @@ class SystemController {
         }
     }
 
-    record SystemInfoResponse(String serverId, String serverName, String version, boolean setupRequired) {
+    record SystemInfoResponse(String serverId, String serverName, String version) {
     }
 
     record HealthResponse(String status, String database) {

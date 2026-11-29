@@ -2,7 +2,9 @@
 
 Self-hosted, Netflix-style streaming of your own movie, TV, anime and animation library. One Windows PC is the server; every device on your LAN browses and streams from it. No cloud, no subscriptions, works offline (internet only for optional metadata).
 
-**Status:** Phase 1 — architecture complete, implementation not started.
+**Status:** Backend milestones 2.1–2.2 done, 2.3–2.6 mostly done (libraries, scanning, ffprobe, filename identification, browsing, search, thumbnails). Web app shows real libraries; playback is next on the server side. See [the roadmap](docs/07-roadmap.md).
+
+**Try it:** start the server ([backend/README.md](backend/README.md)) and the web app ([web/README.md](web/README.md)), open http://localhost:5173, create the admin account, add your media folders.
 
 | Doc | Contents |
 |---|---|
