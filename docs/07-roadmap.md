@@ -46,14 +46,18 @@ Status (2026-11-30): 3.1–3.3 working against the real backend (verified in a b
 3.5 🟡 Admin screens: libraries (/libraries, folder picker) done; user management removed with accounts; match fixing waits for 2.5.
 **Exit:** every screen works against the real backend on the fixture library and a real personal library sample.
 
-## Phase 4 — Desktop (WPF, .NET 10)
+## Phase 4 — Desktop (WPF, .NET 10) 🟡
+
+Built: `desktop/` (Nexus.Desktop WPF app, Nexus.Desktop.Core client library, 11 tests). Native browsing UI, Libraries + folder picker, LibVLCSharp player (direct play, audio/subtitle tracks, resume, next episode). Not built yet: 4.1 service host and 4.2 dashboard.
 
 4.1 `Nexus.ServiceHost` (Windows service, JVM supervision, Job Object, restart back-off).
 4.2 Dashboard (status, IPs, sessions, CPU/RAM/disk/network, transcodes, scan progress) via SSE.
 4.3 Libraries & folder picker, scan controls, settings (streaming, transcoding, metadata providers), log viewer, start-with-Windows.
-4.4 Viewer: WebView2 hosting the web UI + LibVLCSharp native player via JS bridge.
+4.4 Viewer ✅: native WPF browsing + LibVLCSharp player (replaces the WebView2 plan, see 01-architecture §6).
 
-## Phase 5 — Mobile (KMP + Compose Multiplatform)
+## Phase 5 — Mobile (KMP + Compose Multiplatform) 🟡
+
+Built (Android): `mobile/` (shared Compose UI + Ktor client, androidApp). Wi-Fi discovery (asks for Android 17's local-network permission), home, browse, search, title/episodes, ExoPlayer with track menus, resume, next episode; 4 tests. Not built: iOS (needs a Mac to compile; platform code sits behind `expect`), seeking outside the converted range for transcoded (HLS) streams.
 
 5.1 Shared: Ktor client, DTOs, repositories, discovery (`expect/actual`).
 5.2 UI: connect/discovery, home, catalogs, details, search.

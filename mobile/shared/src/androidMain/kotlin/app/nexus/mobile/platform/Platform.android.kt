@@ -1,0 +1,104 @@
+package app.nexus.mobile.platform
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
+
+@Composable
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
+
+/**
+ * Media3 ExoPlayer in a [PlayerView]. The view's own controls give play/pause, seeking and the settings menu with
+ * audio-track and subtitle selection (embedded tracks plus the server-converted subtitle files).
+ */
+@OptIn(UnstableApi::class)
+@Composable
+actual fun VideoPlayer(
+    url: String,
+    startInStreamMs: Long,
+    externalSubtitles: List<Pair<String, String?>>,
+    handle: PlayerHandle,
+    events: PlayerEvents,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val currentEvents by rememberUpdatedState(events)
+    val player = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) currentEvents.onEnded()
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                currentEvents.onError("This video could not be played (${error.errorCodeName}).")
+            }
+        }
+        player.addListener(listener)
+        handle.seekImpl = { player.seekTo(it) }
+        handle.togglePlayImpl = { if (player.isPlaying) player.pause() else player.play() }
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    LaunchedEffect(url) {
+        val subtitles = externalSubtitles.map { (subUrl, language) ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(subUrl))
+                .setMimeType(MimeTypes.TEXT_VTT)
+                .setLanguage(language)
+                .setSelectionFlags(0)
+                .build()
+        }
+        val item = MediaItem.Builder()
+            .setUri(url)
+            .apply { if (url.contains(".m3u8")) setMimeType(MimeTypes.APPLICATION_M3U8) }
+            .setSubtitleConfigurations(subtitles)
+            .build()
+        player.setMediaItem(item, startInStreamMs)
+        player.prepare()
+    }
+
+    // Position reports for progress, heartbeats and the next-episode prompt.
+    LaunchedEffect(player) {
+        while (true) {
+            val pos = player.currentPosition
+            if (pos != C.TIME_UNSET) currentEvents.onPosition(pos, player.isPlaying)
+            delay(500)
+        }
+    }
+
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                this.player = player
+                setShowSubtitleButton(true)
+                setShowNextButton(false)
+                setShowPreviousButton(false)
+                controllerShowTimeoutMs = 3_000
+                keepScreenOn = true
+            }
+        },
+        modifier = modifier,
+    )
+}
