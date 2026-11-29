@@ -16,9 +16,22 @@ public final class DecisionEngine {
 
     public enum Method { DIRECT_PLAY, DIRECT_STREAM, TRANSCODE }
 
-    /** What the client can decode, reported by the client itself. All lists hold lower-case codec/container names. */
+    /**
+     * What the client can decode, reported by the client itself. All lists hold lower-case codec/container names.
+     *
+     * @param selectsAudioTrack the player can switch between the audio tracks of a file itself (VLC, ExoPlayer), so a
+     *                          non-first audio track does not need remuxing
+     * @param highBitDepthH264  the player decodes 10-bit H.264 (Hi10P, common in anime), e.g. in software
+     */
     public record DeviceProfile(List<String> containers, List<String> videoCodecs, List<String> audioCodecs,
-                                List<String> protocols, Integer maxHeight) {
+                                List<String> protocols, Integer maxHeight, boolean selectsAudioTrack,
+                                boolean highBitDepthH264) {
+
+        public DeviceProfile(List<String> containers, List<String> videoCodecs, List<String> audioCodecs,
+                             List<String> protocols, Integer maxHeight) {
+            this(containers, videoCodecs, audioCodecs, protocols, maxHeight, false, false);
+        }
+
         public DeviceProfile {
             containers = lower(containers);
             videoCodecs = lower(videoCodecs);
@@ -66,7 +79,7 @@ public final class DecisionEngine {
         boolean videoSupported = profile.videoCodecs().contains(video);
         if (!videoSupported) {
             reasons.add("VIDEO_CODEC_NOT_SUPPORTED:" + video);
-        } else if (video.equals("h264") && media.bitDepth() != null && media.bitDepth() > 8) {
+        } else if (video.equals("h264") && media.bitDepth() != null && media.bitDepth() > 8 && !profile.highBitDepthH264()) {
             videoSupported = false; // Hi10P H.264 has no hardware decoders in browsers/phones
             reasons.add("VIDEO_BIT_DEPTH_NOT_SUPPORTED:" + media.bitDepth());
         }
@@ -85,7 +98,8 @@ public final class DecisionEngine {
             reasons.add("AUDIO_CODEC_NOT_SUPPORTED:" + audioCodec);
         }
         // Browsers and most players only play the first audio track of a file; another track needs remuxing.
-        boolean firstAudio = audio == null || media.audio().isEmpty() || audio.index() == media.audio().getFirst().index();
+        boolean firstAudio = audio == null || media.audio().isEmpty() || audio.index() == media.audio().getFirst().index()
+                || profile.selectsAudioTrack();
         if (!firstAudio) {
             reasons.add("AUDIO_TRACK_SELECTION");
         }

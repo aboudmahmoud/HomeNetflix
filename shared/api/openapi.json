@@ -1148,7 +1148,7 @@
       },
       "DeviceProfileRequest" : {
         "type" : "object",
-        "description" : "What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls.",
+        "description" : "What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls. selectsAudioTrack: the player switches audio tracks inside a file itself (native players). highBitDepthH264: the player decodes 10-bit H.264.",
         "properties" : {
           "audioCodecs" : {
             "type" : "array",
@@ -1162,6 +1162,9 @@
               "type" : "string"
             }
           },
+          "highBitDepthH264" : {
+            "type" : "boolean"
+          },
           "maxHeight" : {
             "type" : "integer",
             "format" : "int32"
@@ -1171,6 +1174,9 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "selectsAudioTrack" : {
+            "type" : "boolean"
           },
           "videoCodecs" : {
             "type" : "array",

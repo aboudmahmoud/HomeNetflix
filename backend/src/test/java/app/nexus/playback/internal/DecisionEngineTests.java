@@ -112,6 +112,18 @@ class DecisionEngineTests {
     }
 
     @Test
+    void nativeDesktopPlayerDirectPlaysEverythingItDecodes() {
+        DeviceProfile vlc = new DeviceProfile(List.of("matroska", "mp4", "avi"), List.of("h264", "hevc", "mpeg4"),
+                List.of("aac", "dts", "ac3", "mp3"), List.of("http"), null, true, true);
+        MediaInfo anime = new MediaInfo("matroska", "h264", 1080, 10, 5_000_000L,
+                List.of(new AudioTrack(1, "aac", 2, false), new AudioTrack(2, "dts", 6, true)));
+        Decision d = DecisionEngine.decide(anime, vlc, null, null);
+        assertThat(d.method()).isEqualTo(Method.DIRECT_PLAY); // 10-bit H.264, default audio is not the first track
+        assertThat(DecisionEngine.decide(media("avi", "mpeg4", 480, "mp3"), vlc, null, null).method())
+                .isEqualTo(Method.DIRECT_PLAY);
+    }
+
+    @Test
     void fileWithoutAudioStillPlays() {
         Decision d = DecisionEngine.decide(media("mp4", "h264", 720), CHROME, null, null);
         assertThat(d.method()).isEqualTo(Method.DIRECT_PLAY);

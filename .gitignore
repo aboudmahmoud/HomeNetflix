@@ -22,6 +22,7 @@ desktop/**/obj/
 mobile/.gradle/
 mobile/**/build/
 mobile/local.properties
+mobile/.kotlin/
 
 # IDEs / OS
 .idea/

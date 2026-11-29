@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Nexus.Desktop.Core/Nexus.Desktop.Core.csproj" />
+    <Project Path="src/Nexus.Desktop/Nexus.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nexus.Desktop.Core.Tests/Nexus.Desktop.Core.Tests.csproj" />
+  </Folder>
+</Solution>

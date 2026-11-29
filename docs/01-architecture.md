@@ -1,6 +1,6 @@
 # NEXUS — System Architecture
 
-> Status: the backend (Phases 2.1–2.6, partly) and the web app (Phase 3) are implemented; desktop and mobile are not started. See 07-roadmap.md.
+> Status: the backend (Phases 2.1–2.6, partly), the web app (Phase 3), the desktop viewer (Phase 4.3–4.4) and the Android app (Phase 5, Android only) are implemented. See 07-roadmap.md.
 > Every decision below is tied to a concrete requirement; where a trade-off exists it is stated.
 
 ## 1. Goals and non-goals
@@ -134,7 +134,7 @@ Each stage is idempotent and resumable: if the server restarts mid-scan, the nex
 
 - **Nexus.ServiceHost** (.NET Worker Service) is installed as Windows service `NexusServer` (Automatic, delayed start). It launches the backend (`jre\bin\java.exe -jar nexus-backend.jar`), restarts it with back-off if it crashes, and forwards stdout to the log directory. The installer sets the service ACL so non-elevated local users may start/stop it — the desktop app never needs a UAC prompt for routine use.
 - **Nexus.Desktop** (WPF, tray-resident) talks to the backend over `http://127.0.0.1:8420` (admin endpoints are allowed from localhost), subscribes to SSE for live stats, and uses `ServiceController` for start/stop. "Start with Windows" for the tray app is an `HKCU\...\Run` entry.
-- **Viewing on Windows**: rather than re-implementing the whole Netflix-style browsing UI in XAML, the desktop app hosts the web UI in **WebView2** and intercepts "Play" through a JS bridge to open a **native LibVLCSharp player** window. Result: one browsing UI to maintain, but Windows gets true Direct Play for MKV/HEVC/DTS/PGS without transcoding.
+- **Viewing on Windows** (built): browsing is native WPF (Home, Movies, TV Shows, Anime, search, title pages, Libraries with the folder picker), so the app does not depend on the web bundle being served. Playback is a **LibVLCSharp** window: the app reports a profile that decodes nearly everything (`selectsAudioTrack`, `highBitDepthH264`), so the server sends the original file and MKV/HEVC/DTS/PGS play without conversion; audio and subtitle tracks are switched inside libVLC. This replaces the earlier WebView2 plan, which would have needed the web app bundled into the server first.
 - WinUI 3 was considered: nicer default visuals, but unpackaged-deployment, tray and service-control scenarios are better trodden in WPF, and .NET 9+ WPF ships a Fluent theme that closes most of the visual gap.
 
 ## 7. Host filesystem layout

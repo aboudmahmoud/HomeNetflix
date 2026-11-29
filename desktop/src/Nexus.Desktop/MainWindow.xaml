@@ -1,0 +1,91 @@
+<Window x:Class="Nexus.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Nexus.Desktop.ViewModels"
+        xmlns:views="clr-namespace:Nexus.Desktop.Views"
+        Title="Nexus" Width="1400" Height="860" MinWidth="900" MinHeight="600"
+        Background="{StaticResource Bg}" WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource UiFont}">
+  <Window.Resources>
+    <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:BrowseViewModel}"><views:BrowseView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SearchViewModel}"><views:SearchView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:TitleViewModel}"><views:TitleView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LibrariesViewModel}"><views:LibrariesView /></DataTemplate>
+  </Window.Resources>
+
+  <Grid>
+    <!-- ============================================================ app -->
+    <Grid Visibility="{Binding IsConnected, Converter={StaticResource BoolToVisible}}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="64" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+
+      <ContentControl Grid.Row="1" Content="{Binding Current}" Focusable="False" />
+
+      <Border Grid.Row="0" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+        <DockPanel Margin="20,0" LastChildFill="False">
+          <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE72B;" FontSize="16"
+                  Command="{Binding GoBackCommand}" ToolTip="Back (Alt+Left)"
+                  Visibility="{Binding CanGoBack, Converter={StaticResource BoolToVisible}}" />
+          <Button DockPanel.Dock="Left" Style="{StaticResource FlatButton}" Padding="6,4" Margin="4,0,24,0"
+                  Command="{Binding NavigateCommand}" CommandParameter="home">
+            <TextBlock Text="NEXUS" FontSize="26" FontWeight="Black" Foreground="{StaticResource Accent}" />
+          </Button>
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+            <RadioButton Style="{StaticResource NavButton}" Content="Home" GroupName="nav" x:Name="NavHome"
+                         Command="{Binding NavigateCommand}" CommandParameter="home" />
+            <RadioButton Style="{StaticResource NavButton}" Content="Movies" GroupName="nav" x:Name="NavMovies"
+                         Command="{Binding NavigateCommand}" CommandParameter="movies" />
+            <RadioButton Style="{StaticResource NavButton}" Content="TV Shows" GroupName="nav" x:Name="NavShows"
+                         Command="{Binding NavigateCommand}" CommandParameter="shows" />
+            <RadioButton Style="{StaticResource NavButton}" Content="Anime" GroupName="nav" x:Name="NavAnime"
+                         Command="{Binding NavigateCommand}" CommandParameter="anime" />
+          </StackPanel>
+
+          <RadioButton DockPanel.Dock="Right" Style="{StaticResource NavButton}" GroupName="nav" x:Name="NavLibraries"
+                       Command="{Binding NavigateCommand}" CommandParameter="libraries" Margin="12,0,0,0"
+                       BorderBrush="#33FFFFFF" BorderThickness="1" Content="Libraries" VerticalAlignment="Center" />
+          <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Width="260">
+            <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     Padding="30,6,8,6" ToolTip="Search titles (Ctrl+F)" />
+            <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource Muted}"
+                       VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False" />
+            <TextBlock Text="Search titles" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                       Margin="32,0,0,0" IsHitTestVisible="False"
+                       Visibility="{Binding SearchText, Converter={StaticResource NullToVisible}}" />
+          </Grid>
+          <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Margin="0,0,16,0" VerticalAlignment="Center"
+                  Command="{Binding ChangeServerCommand}" ToolTip="Connect to a different server">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE968;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource Muted}"
+                         VerticalAlignment="Center" Margin="0,0,6,0" />
+              <TextBlock Text="{Binding ServerLabel}" Foreground="{StaticResource Muted}" FontSize="12" />
+            </StackPanel>
+          </Button>
+        </DockPanel>
+      </Border>
+    </Grid>
+
+    <!-- ============================================================ connect -->
+    <Grid Visibility="{Binding IsConnected, Converter={StaticResource BoolToCollapsed}}">
+      <Border Background="{StaticResource Surface}" CornerRadius="10" Padding="36" Width="480"
+              HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1">
+        <StackPanel>
+          <TextBlock Text="NEXUS" FontSize="34" FontWeight="Black" Foreground="{StaticResource Accent}" />
+          <TextBlock Text="Connect to your server" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,6" />
+          <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                     Text="If the Nexus server runs on this PC, keep 'localhost'. Otherwise enter the server PC's name or IP address." />
+          <TextBox x:Name="ServerBox" Text="{Binding ServerInput, UpdateSourceTrigger=PropertyChanged}" Margin="0,18,0,0"
+                   FontSize="15" Padding="10,8" />
+          <TextBlock Text="{Binding ConnectError}" Foreground="#FF6B6B" TextWrapping="Wrap" Margin="0,12,0,0"
+                     Visibility="{Binding ConnectError, Converter={StaticResource NullToCollapsed}}" />
+          <Button Style="{StaticResource PrimaryButton}" Content="Connect" Margin="0,18,0,0" HorizontalAlignment="Left"
+                  Command="{Binding ConnectCommand}" IsDefault="True"
+                  IsEnabled="{Binding IsConnecting, Converter={StaticResource InverseBool}}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

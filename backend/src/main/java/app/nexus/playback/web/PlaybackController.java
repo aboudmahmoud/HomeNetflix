@@ -36,11 +36,15 @@ class PlaybackController {
     }
 
     @Schema(description = "What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, "
-            + "ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls.")
+            + "ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls. "
+            + "selectsAudioTrack: the player switches audio tracks inside a file itself (native players). "
+            + "highBitDepthH264: the player decodes 10-bit H.264.")
     record DeviceProfileRequest(List<String> containers, List<String> videoCodecs, List<String> audioCodecs,
-                                List<String> protocols, Integer maxHeight) {
+                                List<String> protocols, Integer maxHeight, Boolean selectsAudioTrack,
+                                Boolean highBitDepthH264) {
         DeviceProfile toProfile() {
-            return new DeviceProfile(containers, videoCodecs, audioCodecs, protocols, maxHeight);
+            return new DeviceProfile(containers, videoCodecs, audioCodecs, protocols, maxHeight,
+                    Boolean.TRUE.equals(selectsAudioTrack), Boolean.TRUE.equals(highBitDepthH264));
         }
     }
 
