@@ -49,8 +49,8 @@ import kotlinx.coroutines.delay
 
 private val RowTabs = mapOf(
     "movies" to Screen.Browse("movies", "Movies", "MOVIE", null),
-    "shows" to Screen.Browse("shows", "TV Shows", "SHOW", "TV"),
-    "anime" to Screen.Browse("anime", "Anime", null, "ANIME"),
+    "shows" to Screen.Folder("shows", "TV Shows", "SHOWS", null, null),
+    "anime" to Screen.Folder("anime", "Anime", "ANIME", null, null),
 )
 
 @Composable

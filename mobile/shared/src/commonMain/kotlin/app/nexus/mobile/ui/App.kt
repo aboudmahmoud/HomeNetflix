@@ -31,7 +31,9 @@ sealed interface Screen {
     data class Browse(val key: String, val title: String, val type: String?, val category: String?) : Screen
     data object Search : Screen
     data class Title(val id: Long) : Screen
-    data class Player(val itemId: Long, val startPositionMs: Long?) : Screen
+    /** Anime / shows as on disk: one folder ([rootId] null = the top level of every matching library). */
+    data class Folder(val key: String, val title: String, val kind: String, val rootId: Long?, val path: String?) : Screen
+    data class Player(val itemId: Long, val startPositionMs: Long?, val fileId: Long? = null) : Screen
 }
 
 private data class Tab(val screen: Screen, val label: String, val icon: ImageVector)
@@ -39,8 +41,8 @@ private data class Tab(val screen: Screen, val label: String, val icon: ImageVec
 private val Tabs = listOf(
     Tab(Screen.Home, "Home", NexusIcons.Home),
     Tab(Screen.Browse("movies", "Movies", "MOVIE", null), "Movies", NexusIcons.Movie),
-    Tab(Screen.Browse("shows", "TV Shows", "SHOW", "TV"), "Shows", NexusIcons.Tv),
-    Tab(Screen.Browse("anime", "Anime", null, "ANIME"), "Anime", NexusIcons.Star),
+    Tab(Screen.Folder("shows", "TV Shows", "SHOWS", null, null), "Shows", NexusIcons.Tv),
+    Tab(Screen.Folder("anime", "Anime", "ANIME", null, null), "Anime", NexusIcons.Star),
     Tab(Screen.Search, "Search", NexusIcons.Search),
 )
 
@@ -92,7 +94,8 @@ class AppState(val platform: Platform) {
         return true
     }
 
-    fun play(itemId: Long, startPositionMs: Long? = null) = open(Screen.Player(itemId, startPositionMs))
+    fun play(itemId: Long, startPositionMs: Long? = null, fileId: Long? = null) =
+        open(Screen.Player(itemId, startPositionMs, fileId))
 
     /** The player moved on to the next episode: replace the player entry. */
     fun replacePlayer(itemId: Long) {
@@ -133,6 +136,7 @@ private fun MainScaffold(state: AppState, api: NexusApi) {
             platform = state.platform,
             itemId = screen.itemId,
             startPositionMs = screen.startPositionMs,
+            fileId = screen.fileId,
             onClose = { state.back() },
             onNextEpisode = { state.replacePlayer(it) },
         )
@@ -168,6 +172,7 @@ private fun MainScaffold(state: AppState, api: NexusApi) {
             when (screen) {
                 Screen.Home -> HomeScreen(api, state, refresh)
                 is Screen.Browse -> BrowseScreen(api, state, screen, refresh)
+                is Screen.Folder -> FolderScreen(api, state, screen, refresh)
                 Screen.Search -> SearchScreen(api, state)
                 is Screen.Title -> TitleScreen(api, state, screen.id, refresh)
                 is Screen.Player -> Unit

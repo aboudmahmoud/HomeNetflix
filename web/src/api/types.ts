@@ -30,3 +30,7 @@ export type AudioOption = Req<Schemas["AudioOption"]>;
 export type SubtitleOption = Req<Schemas["SubtitleOption"]>;
 export type UserProgress = Req<Schemas["UserProgress"]>;
 export type EpisodeRef = Req<Schemas["EpisodeRef"]>;
+export type FolderListing = Req<Schemas["FolderListing"]>;
+export type FolderEntry = Req<Schemas["FolderEntry"]>;
+export type FileEntry = Req<Schemas["FileEntry"]>;
+export type FolderKind = "ANIME" | "SHOWS";

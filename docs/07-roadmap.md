@@ -41,6 +41,7 @@ Status (2026-11-30): 3.1–3.3 working against the real backend (verified in a b
 
 3.1 🟡 App shell (no login, setup or profile pages), typed API client generated from `shared/api/openapi.json` — done; SSE invalidation waits for the server's SSE hub (2.9), scan progress is polled meanwhile.
 3.2 🟡 Home (hero + carousels), Movies/TV/Anime catalogs, sorting, infinite scroll, lazy thumbnails — done; genre/year/resolution filters wait for 2.5/2.6.
+3.2a ✅ Folder view (all apps): TV Shows and Anime show the library folders as they are on disk — each folder a tile holding its sub-folders and its files in file-manager order ("Ep 2" before "Ep 10"); a file plays exactly that file. API: `GET /api/v1/folders?kind=ANIME|SHOWS&root=&path=`, per-file thumbnails at `/api/v1/files/{id}/thumbnail`.
 3.3 ✅ Details pages (movie technical details, show with season picker and episode list), instant search.
 3.4 ✅ Player: hls.js/native, custom Netflix-style controls, keyboard shortcuts, audio/subtitle/quality menus, resume prompt, up-next/autoplay, stats overlay.
 3.5 🟡 Admin screens: libraries (/libraries, folder picker) done; user management removed with accounts; match fixing waits for 2.5.

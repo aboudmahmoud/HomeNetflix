@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshot of server status, resource use and active streams */
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/filesystem/browse": {
         parameters: {
             query?: never;
@@ -185,6 +202,57 @@ export interface paths {
         };
         /** Files that could not be read or analysed during a scan */
         get: operations["issues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/system/shutdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the server gracefully (finishes requests, stops conversions, closes the database). restart=true exits with code 0 so the service host starts it again; restart=false exits with code 3, which tells the service host to stop as well. */
+        post: operations["shutdown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{fileId}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Frame-grab thumbnail (JPEG) of one file, used by the folder view; w = 320, 640 or 1280 */
+        get: operations["fileThumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anime or shows as they are laid out on disk: the folders and files inside one folder, in file-manager order. Without root/path, the top level of every matching library. */
+        get: operations["folders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -538,6 +606,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActiveStream: {
+            client?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: date-time */
+            lastActivity?: string;
+            method?: string;
+            paused?: boolean;
+            /** Format: int64 */
+            positionMs?: number;
+            sessionId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            title?: string;
+            transcoding?: boolean;
+            type?: string;
+        };
         AddFolderRequest: {
             path: string;
         };
@@ -566,18 +651,41 @@ export interface components {
             name: string;
             scanNow?: boolean;
         };
-        /** @description What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls. */
+        Crumb: {
+            name?: string;
+            path?: string;
+            /** Format: int64 */
+            rootId?: number;
+        };
+        DashboardResponse: {
+            disks?: components["schemas"]["DiskStatus"][];
+            machine?: components["schemas"]["MachineStatus"];
+            server?: components["schemas"]["ServerStatus"];
+            streams?: components["schemas"]["ActiveStream"][];
+            /** Format: int32 */
+            transcodes?: number;
+        };
+        /** @description What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls. selectsAudioTrack: the player switches audio tracks inside a file itself (native players). highBitDepthH264: the player decodes 10-bit H.264. */
         DeviceProfileRequest: {
             audioCodecs?: string[];
             containers?: string[];
+            highBitDepthH264?: boolean;
             /** Format: int32 */
             maxHeight?: number;
             protocols?: string[];
+            selectsAudioTrack?: boolean;
             videoCodecs?: string[];
         };
         DirectoryEntry: {
             name?: string;
             path?: string;
+        };
+        DiskStatus: {
+            /** Format: int64 */
+            freeBytes?: number;
+            path?: string;
+            /** Format: int64 */
+            totalBytes?: number;
         };
         DriveResponse: {
             /** Format: int64 */
@@ -631,6 +739,42 @@ export interface components {
             subtitles?: components["schemas"]["StreamView"][];
             versionLabel?: string;
             video?: components["schemas"]["VideoDetail"];
+        };
+        FileEntry: {
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: int64 */
+            fileId?: number;
+            /** Format: int64 */
+            itemId?: number;
+            name?: string;
+            played?: boolean;
+            /** Format: int64 */
+            positionMs?: number;
+            resolution?: string;
+            subtitle?: string;
+            thumbnailUrl?: string;
+            type?: string;
+        };
+        FolderEntry: {
+            /** Format: int32 */
+            fileCount?: number;
+            name?: string;
+            path?: string;
+            /** Format: int64 */
+            rootId?: number;
+            thumbnailUrl?: string;
+            /** Format: int32 */
+            watchedCount?: number;
+        };
+        FolderListing: {
+            breadcrumbs?: components["schemas"]["Crumb"][];
+            files?: components["schemas"]["FileEntry"][];
+            folders?: components["schemas"]["FolderEntry"][];
+            name?: string;
+            path?: string;
+            /** Format: int64 */
+            rootId?: number;
         };
         FolderResponse: {
             available?: boolean;
@@ -733,6 +877,22 @@ export interface components {
             lastScanAt?: string;
             name?: string;
         };
+        MachineStatus: {
+            /** Format: double */
+            cpuPercent?: number;
+            /** Format: int64 */
+            memoryTotalBytes?: number;
+            /** Format: int64 */
+            memoryUsedBytes?: number;
+            /** Format: int32 */
+            processors?: number;
+            /** Format: double */
+            serverCpuPercent?: number;
+            /** Format: int64 */
+            serverMemoryMaxBytes?: number;
+            /** Format: int64 */
+            serverMemoryUsedBytes?: number;
+        };
         NextEpisode: {
             /** Format: int32 */
             episodeNumber?: number;
@@ -800,6 +960,19 @@ export interface components {
             seasonNumber?: number;
             thumbnailUrl?: string;
             title?: string;
+        };
+        ServerStatus: {
+            addresses?: string[];
+            dataDir?: string;
+            /** Format: int32 */
+            port?: number;
+            serverId?: string;
+            serverName?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: int64 */
+            uptimeSeconds?: number;
+            version?: string;
         };
         SessionView: {
             audioTracks?: components["schemas"]["AudioOption"][];
@@ -925,6 +1098,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+        };
+    };
     browse: {
         parameters: {
             query: {
@@ -1208,6 +1401,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScanIssueResponse"][];
+                };
+            };
+        };
+    };
+    shutdown: {
+        parameters: {
+            query?: {
+                restart?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fileThumbnail: {
+        parameters: {
+            query?: {
+                w?: number;
+            };
+            header?: never;
+            path: {
+                fileId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    folders: {
+        parameters: {
+            query: {
+                kind: string;
+                root?: number;
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderListing"];
                 };
             };
         };

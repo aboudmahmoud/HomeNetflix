@@ -29,6 +29,7 @@ public partial class PlayerWindow : Window
 
     private long _itemId;
     private long? _startPositionMs;
+    private long? _fileId;
     private SessionView? _session;
     private Media? _media;
     private long _positionMs;
@@ -41,12 +42,13 @@ public partial class PlayerWindow : Window
     private string? _menu;
     private WindowState _restoreState;
 
-    public PlayerWindow(Shell shell, long itemId, long? startPositionMs)
+    public PlayerWindow(Shell shell, long itemId, long? startPositionMs, long? fileId = null)
     {
         InitializeComponent();
         _shell = shell;
         _itemId = itemId;
         _startPositionMs = startPositionMs;
+        _fileId = fileId;
 
         _player = new MediaPlayer(Vlc.Value) { EnableHardwareDecoding = true, EnableMouseInput = false, EnableKeyInput = false };
         _player.TimeChanged += (_, e) => Dispatcher.BeginInvoke(() => OnTime(e.Time));
@@ -84,7 +86,7 @@ public partial class PlayerWindow : Window
         try
         {
             var session = await _shell.Api.StartPlaybackAsync(
-                new StartRequest(_itemId, _startPositionMs, DesktopProfile.Create()));
+                new StartRequest(_itemId, _startPositionMs, DesktopProfile.Create(), _fileId));
             if (_closing)
             {
                 await _shell.Api.StopPlaybackAsync(session.SessionId, session.StartPositionMs);
@@ -185,6 +187,7 @@ public partial class PlayerWindow : Window
         NextPanel.Visibility = Visibility.Collapsed;
         await StopSessionAsync();
         _itemId = next.Id;
+        _fileId = null;
         _startPositionMs = null; // resume point of the next episode, if any
         await StartAsync();
     }

@@ -430,6 +430,86 @@
         "tags" : [ "System" ]
       }
     },
+    "/api/v1/files/{fileId}/thumbnail" : {
+      "get" : {
+        "operationId" : "fileThumbnail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fileId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "w",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 640
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Frame-grab thumbnail (JPEG) of one file, used by the folder view; w = 320, 640 or 1280",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/folders" : {
+      "get" : {
+        "operationId" : "folders",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "kind",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "root",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "path",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FolderListing"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Anime or shows as they are laid out on disk: the folders and files inside one folder, in file-manager order. Without root/path, the top level of every matching library.",
+        "tags" : [ "Catalog" ]
+      }
+    },
     "/api/v1/home" : {
       "get" : {
         "operationId" : "home",
@@ -1231,6 +1311,21 @@
         },
         "required" : [ "contentType", "folders", "name" ]
       },
+      "Crumb" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "rootId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "DashboardResponse" : {
         "type" : "object",
         "properties" : {
@@ -1451,6 +1546,104 @@
           },
           "video" : {
             "$ref" : "#/components/schemas/VideoDetail"
+          }
+        }
+      },
+      "FileEntry" : {
+        "type" : "object",
+        "properties" : {
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fileId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "played" : {
+            "type" : "boolean"
+          },
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "resolution" : {
+            "type" : "string"
+          },
+          "subtitle" : {
+            "type" : "string"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FolderEntry" : {
+        "type" : "object",
+        "properties" : {
+          "fileCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "rootId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "thumbnailUrl" : {
+            "type" : "string"
+          },
+          "watchedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "FolderListing" : {
+        "type" : "object",
+        "properties" : {
+          "breadcrumbs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Crumb"
+            }
+          },
+          "files" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FileEntry"
+            }
+          },
+          "folders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FolderEntry"
+            }
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "rootId" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

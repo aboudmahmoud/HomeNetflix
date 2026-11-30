@@ -50,6 +50,14 @@ class NexusApi(val baseUrl: String, engine: HttpClient = defaultHttpClient()) {
             parameter("limit", limit)
         }).body()
 
+    /** One folder of anime ("ANIME") or shows ("SHOWS") as on disk; the top level when [root] is null. */
+    suspend fun folder(kind: String, root: Long?, path: String?): FolderListing =
+        checked(http.get("api/v1/folders") {
+            parameter("kind", kind)
+            parameter("root", root)
+            parameter("path", path)
+        }).body()
+
     suspend fun item(id: Long): ItemDetail = get("api/v1/items/$id").body()
 
     suspend fun episodes(showId: Long, season: Int?): List<EpisodeSummary> =

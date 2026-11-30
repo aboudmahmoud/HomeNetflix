@@ -59,6 +59,7 @@ fun PlayerScreen(
     platform: Platform,
     itemId: Long,
     startPositionMs: Long?,
+    fileId: Long? = null,
     onClose: () -> Unit,
     onNextEpisode: (Long) -> Unit,
 ) {
@@ -79,7 +80,7 @@ fun PlayerScreen(
 
     LaunchedEffect(itemId) {
         try {
-            val s = api.startPlayback(StartRequest(itemId, startPositionMs, platform.deviceProfile()))
+            val s = api.startPlayback(StartRequest(itemId, startPositionMs, platform.deviceProfile(), fileId))
             position = s.startPositionMs
             session = s
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -98,7 +99,7 @@ fun PlayerScreen(
                 api.heartbeat(s.sessionId, position, paused = !playing)
             } catch (e: NexusApiException) {
                 if (e.status == 404) {
-                    runCatching { api.startPlayback(StartRequest(itemId, position, platform.deviceProfile())) }
+                    runCatching { api.startPlayback(StartRequest(itemId, position, platform.deviceProfile(), fileId)) }
                         .onSuccess { session = it }
                     return@LaunchedEffect
                 }

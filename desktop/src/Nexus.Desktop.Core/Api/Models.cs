@@ -64,7 +64,8 @@ public sealed record DeviceProfile(
     IReadOnlyList<string> Containers, IReadOnlyList<string> VideoCodecs, IReadOnlyList<string> AudioCodecs,
     IReadOnlyList<string> Protocols, int? MaxHeight, bool SelectsAudioTrack, bool HighBitDepthH264);
 
-public sealed record StartRequest(long MediaItemId, long? StartPositionMs, DeviceProfile DeviceProfile);
+public sealed record StartRequest(long MediaItemId, long? StartPositionMs, DeviceProfile DeviceProfile,
+    long? MediaFileId = null);
 
 public sealed record AudioOption(int Index, string? Codec, string? Language, string? Title, int? Channels, bool Selected);
 
@@ -81,3 +82,16 @@ public sealed record SessionView(
     long StreamOffsetMs, long StartPositionMs, long? DurationMs, long ItemId, string Type, string Title,
     string DisplayTitle, long? ShowId, VideoInfo? Video, IReadOnlyList<AudioOption> AudioTracks,
     IReadOnlyList<SubtitleOption> Subtitles, NextEpisode? NextEpisode);
+
+// ---------------------------------------------------------------- folders (anime and shows as laid out on disk)
+
+public sealed record FolderCrumb(long RootId, string Path, string Name);
+
+public sealed record FolderEntry(long RootId, string Path, string Name, int FileCount, int WatchedCount,
+    string? ThumbnailUrl);
+
+public sealed record FileEntry(long FileId, long ItemId, string Type, string Name, string? Subtitle, long? DurationMs,
+    string? Resolution, string? ThumbnailUrl, long PositionMs, bool Played);
+
+public sealed record FolderListing(long? RootId, string Path, string? Name, IReadOnlyList<FolderCrumb> Breadcrumbs,
+    IReadOnlyList<FolderEntry> Folders, IReadOnlyList<FileEntry> Files);

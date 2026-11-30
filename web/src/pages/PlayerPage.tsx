@@ -110,6 +110,7 @@ export function PlayerPage() {
       queryClient.invalidateQueries({ queryKey: ["home"] });
       queryClient.invalidateQueries({ queryKey: ["item"] });
       queryClient.invalidateQueries({ queryKey: ["episodes"] });
+      queryClient.invalidateQueries({ queryKey: ["folders"] });
     });
   }, [queryClient]);
 
@@ -121,9 +122,15 @@ export function PlayerPage() {
     setCues([]);
     setSubtitleId(null);
     const t = params.get("t");
+    const file = params.get("file");
     api
       .POST("/api/v1/playback/sessions", {
-        body: { mediaItemId: itemId, startPositionMs: t === null ? undefined : Number(t), deviceProfile: detectDeviceProfile() },
+        body: {
+          mediaItemId: itemId,
+          mediaFileId: file === null ? undefined : Number(file),
+          startPositionMs: t === null ? undefined : Number(t),
+          deviceProfile: detectDeviceProfile(),
+        },
       })
       .then(({ data }) => {
         const s = data as SessionView;

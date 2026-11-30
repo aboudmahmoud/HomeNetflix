@@ -41,7 +41,9 @@ class AdminSystemController {
     void shutdown(@RequestParam(defaultValue = "true") boolean restart) {
         int exitCode = restart ? 0 : RESTART_NOT_WANTED;
         log.info("Shutdown requested from the server PC (restart: {})", restart);
-        Thread.ofPlatform().name("nexus-shutdown").start(() -> {
+        // Not a daemon (request threads are, and new threads inherit it): otherwise the JVM ends with code 0 as soon
+        // as the context has closed, before System.exit can set the exit code the service host reads.
+        Thread.ofPlatform().name("nexus-shutdown").daemon(false).start(() -> {
             try {
                 Thread.sleep(300); // let the 202 reach the caller
             } catch (InterruptedException e) {

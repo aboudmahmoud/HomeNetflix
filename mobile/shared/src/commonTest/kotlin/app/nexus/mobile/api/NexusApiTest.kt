@@ -42,6 +42,22 @@ class NexusApiTest {
     }
 
     @Test
+    fun foldersAreRequestedByKindRootAndPath() = runTest {
+        val seen = mutableListOf<String>()
+        val listing = api(
+            HttpStatusCode.OK,
+            """{"rootId":3,"path":"Naruto","name":"Naruto","breadcrumbs":[{"rootId":3,"path":"Naruto","name":"Naruto"}],
+               "folders":[{"rootId":3,"path":"Naruto/Movies","name":"Movies","fileCount":2,"watchedCount":0,"thumbnailUrl":null}],
+               "files":[{"fileId":10,"itemId":4,"type":"EPISODE","name":"Naruto 001","subtitle":"S1 E1 · Episode 1",
+               "durationMs":1400000,"resolution":"1080p","thumbnailUrl":"/api/v1/items/4/thumbnail","positionMs":0,"played":false}]}""",
+            seen,
+        ).folder("ANIME", 3, "Naruto")
+        assertEquals("GET http://pc:8420/api/v1/folders?kind=ANIME&root=3&path=Naruto", seen.single())
+        assertEquals("Movies", listing.folders.single().name)
+        assertEquals(10, listing.files.single().fileId)
+    }
+
+    @Test
     fun problemResponsesBecomeTypedErrors() = runTest {
         val error = assertFailsWith<NexusApiException> {
             api(HttpStatusCode.NotFound, """{"code":"NOT_FOUND","detail":"Title not found."}""").item(99)

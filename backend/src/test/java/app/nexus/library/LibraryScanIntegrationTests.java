@@ -82,6 +82,28 @@ class LibraryScanIntegrationTests extends IntegrationTestSupport {
         assertThat(detail(animeShow).get("category").asString()).isEqualTo("ANIME");
         assertThat(http.get("/api/v1/items/" + animeShow + "/episodes").body()).hasSize(2);
 
+
+        // Folder view: folders and files as on disk, in file-manager order.
+        var top = http.get("/api/v1/folders?kind=SHOWS").body();
+        JsonNode showFolder = top.get("folders").valueStream()
+                .filter(f -> f.get("name").asString().equals("Fixture Show")).findFirst().orElseThrow();
+        assertThat(showFolder.get("fileCount").asInt()).isEqualTo(4);
+        long rootId = showFolder.get("rootId").asLong();
+        var show = http.get("/api/v1/folders?kind=SHOWS&root=" + rootId + "&path=Fixture%20Show").body();
+        assertThat(show.get("folders").valueStream().map(f -> f.get("name").asString()))
+                .containsExactly("Season 00", "Season 01");
+        assertThat(show.get("breadcrumbs").valueStream().map(c -> c.get("name").asString())).containsExactly("Fixture Show");
+        var season = http.get("/api/v1/folders?kind=SHOWS&root=" + rootId + "&path=Fixture%20Show/Season%2001").body();
+        assertThat(season.get("folders")).isEmpty();
+        assertThat(season.get("files").valueStream().map(f -> f.get("name").asString()))
+                .containsExactly("Fixture.Show.S01E01", "Fixture.Show.S01E02", "Fixture.Show.S01E03-E04");
+        assertThat(season.get("files").get(0).get("subtitle").asString()).startsWith("S1 E1");
+        var fileThumb = http.request("GET", season.get("files").get(1).get("thumbnailUrl").asString() + "?w=320").send();
+        assertThat(fileThumb.status()).isEqualTo(200);
+        assertThat(fileThumb.header("Content-Type")).isEqualTo("image/jpeg");
+        assertThat(http.get("/api/v1/folders?kind=ANIME").body().get("folders").valueStream()
+                .map(f -> f.get("name").asString())).contains("Fixture Anime").doesNotContain("Fixture Show");
+
         // Search and home rows.
         var search = http.get("/api/v1/search?q=fixture%20ret").body();
         assertThat(search.valueStream().map(i -> i.get("title").asString())).contains("The Fixture Returns");

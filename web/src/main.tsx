@@ -11,6 +11,7 @@ import { BrowsePage, HomePage, SearchPage } from "./pages/BrowsePages";
 import { TitlePage } from "./pages/TitlePage";
 import { LibrariesPage } from "./pages/LibrariesPage";
 import { PlayerPage } from "./pages/PlayerPage";
+import { FolderPage } from "./pages/FolderPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,8 +44,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: "movies", element: <BrowsePage key="movies" title="Movies" type="MOVIE" /> },
-      { path: "shows", element: <BrowsePage key="shows" title="TV Shows" type="SHOW" category="TV" /> },
-      { path: "anime", element: <BrowsePage key="anime" title="Anime" category="ANIME" /> },
+      { path: "shows", element: <FolderPage key="shows" title="TV Shows" kind="SHOWS" /> },
+      { path: "anime", element: <FolderPage key="anime" title="Anime" kind="ANIME" /> },
       { path: "title/:id", element: <TitlePage /> },
       { path: "search", element: <SearchPage /> },
       { path: "libraries", element: <LibrariesPage /> },

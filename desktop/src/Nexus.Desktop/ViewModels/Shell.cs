@@ -33,7 +33,7 @@ public sealed partial class Shell : ObservableObject
     public NexusClient Api { get; private set; }
 
     /// <summary>Set by the main window: opens the player for an item.</summary>
-    public Action<long, long?>? PlayRequested { get; set; }
+    public Action<long, long?, long?>? PlayRequested { get; set; }
 
     [ObservableProperty] private PageViewModel? _current;
     [ObservableProperty] private string? _navKey;
@@ -137,8 +137,8 @@ public sealed partial class Shell : ObservableObject
         PageViewModel page = key switch
         {
             "movies" => new BrowseViewModel(this, key, "Movies", "MOVIE", null),
-            "shows" => new BrowseViewModel(this, key, "TV Shows", "SHOW", "TV"),
-            "anime" => new BrowseViewModel(this, key, "Anime", null, "ANIME"),
+            "shows" => new FolderViewModel(this, key, "TV Shows", "SHOWS", null, null),
+            "anime" => new FolderViewModel(this, key, "Anime", "ANIME", null, null),
             "libraries" => new LibrariesViewModel(this, startAdding: false),
             "server" => new DashboardViewModel(this),
             _ => new HomeViewModel(this),
@@ -149,7 +149,11 @@ public sealed partial class Shell : ObservableObject
 
     public void OpenTitle(long id) => Show(new TitleViewModel(this, id));
 
-    public void Play(long itemId, long? startPositionMs) => PlayRequested?.Invoke(itemId, startPositionMs);
+    public void Play(long itemId, long? startPositionMs, long? fileId = null) =>
+        PlayRequested?.Invoke(itemId, startPositionMs, fileId);
+
+    public void OpenFolder(string navKey, string title, string kind, long rootId, string path) =>
+        Show(new FolderViewModel(this, navKey, title, kind, rootId, path));
 
     [RelayCommand]
     private void GoBack()

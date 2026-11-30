@@ -115,7 +115,12 @@ data class DeviceProfile(
 )
 
 @Serializable
-data class StartRequest(val mediaItemId: Long, val startPositionMs: Long? = null, val deviceProfile: DeviceProfile)
+data class StartRequest(
+    val mediaItemId: Long,
+    val startPositionMs: Long? = null,
+    val deviceProfile: DeviceProfile,
+    val mediaFileId: Long? = null,
+)
 
 @Serializable
 data class UpdateRequest(val positionMs: Long)
@@ -167,3 +172,42 @@ data class SessionView(
 
 @Serializable
 data class Problem(val code: String? = null, val detail: String? = null)
+
+// ---------------------------------------------------------------- folders (anime and shows as laid out on disk)
+
+@Serializable
+data class FolderCrumb(val rootId: Long, val path: String, val name: String)
+
+@Serializable
+data class FolderEntry(
+    val rootId: Long,
+    val path: String,
+    val name: String,
+    val fileCount: Int,
+    val watchedCount: Int,
+    val thumbnailUrl: String? = null,
+)
+
+@Serializable
+data class FileEntry(
+    val fileId: Long,
+    val itemId: Long,
+    val type: String,
+    val name: String,
+    val subtitle: String? = null,
+    val durationMs: Long? = null,
+    val resolution: String? = null,
+    val thumbnailUrl: String? = null,
+    val positionMs: Long = 0,
+    val played: Boolean = false,
+)
+
+@Serializable
+data class FolderListing(
+    val rootId: Long? = null,
+    val path: String = "",
+    val name: String? = null,
+    val breadcrumbs: List<FolderCrumb> = emptyList(),
+    val folders: List<FolderEntry> = emptyList(),
+    val files: List<FileEntry> = emptyList(),
+)

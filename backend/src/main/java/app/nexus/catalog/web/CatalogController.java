@@ -25,6 +25,8 @@ import app.nexus.catalog.internal.CatalogQueries.ItemCard;
 import app.nexus.catalog.internal.CatalogQueries.ItemDetail;
 import app.nexus.catalog.internal.CatalogQueries.Page;
 import app.nexus.catalog.internal.CatalogQueries.SeasonSummary;
+import app.nexus.catalog.internal.FolderQueries;
+import app.nexus.catalog.internal.FolderQueries.FolderListing;
 import app.nexus.catalog.internal.ThumbnailService;
 import app.nexus.common.error.ApiException;
 import app.nexus.common.error.ErrorCode;
@@ -39,8 +41,10 @@ class CatalogController {
 
     private final CatalogQueries queries;
     private final ThumbnailService thumbnails;
+    private final FolderQueries folders;
 
-    CatalogController(CatalogQueries queries, ThumbnailService thumbnails) {
+    CatalogController(CatalogQueries queries, ThumbnailService thumbnails, FolderQueries folders) {
+        this.folders = folders;
         this.queries = queries;
         this.thumbnails = thumbnails;
     }
@@ -102,6 +106,21 @@ class CatalogController {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "No episodes to play."));
     }
 
+
+    @GetMapping("/folders")
+    @Operation(summary = "Anime or shows as they are laid out on disk: the folders and files inside one folder, "
+            + "in file-manager order. Without root/path, the top level of every matching library.")
+    FolderListing folders(Viewer principal, @RequestParam String kind,
+                          @RequestParam(required = false) Long root,
+                          @RequestParam(required = false) String path) {
+        FolderQueries.Kind k = switch (kind) {
+            case "ANIME" -> FolderQueries.Kind.ANIME;
+            case "SHOWS" -> FolderQueries.Kind.SHOWS;
+            default -> throw new ApiException(ErrorCode.BAD_REQUEST, "kind must be ANIME or SHOWS.");
+        };
+        return folders.list(k, root, path, principal.userId());
+    }
+
     @GetMapping("/search")
     @Operation(summary = "Instant search across movie and show titles")
     List<ItemCard> search(@RequestParam("q") String query, @RequestParam(defaultValue = "20") int limit) {
@@ -116,5 +135,14 @@ class CatalogController {
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
                 .contentType(MediaType.IMAGE_JPEG)
                 .body(new FileSystemResource(file));
+    }
+
+    @GetMapping(path = "/files/{fileId}/thumbnail", produces = MediaType.IMAGE_JPEG_VALUE)
+    @Operation(summary = "Frame-grab thumbnail (JPEG) of one file, used by the folder view; w = 320, 640 or 1280")
+    ResponseEntity<Resource> fileThumbnail(@PathVariable long fileId, @RequestParam(defaultValue = "640") int w) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                .contentType(MediaType.IMAGE_JPEG)
+                .body(new FileSystemResource(thumbnails.fileThumbnail(fileId, w)));
     }
 }

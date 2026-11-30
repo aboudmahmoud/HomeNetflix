@@ -4,6 +4,8 @@ import type {
   BrowseResult,
   Drive,
   EpisodeSummary,
+  FolderKind,
+  FolderListing,
   HomeRow,
   ItemCard,
   ItemDetail,
@@ -23,6 +25,7 @@ export const keys = {
   seasons: (id: number) => ["seasons", id] as const,
   episodes: (id: number, season?: number) => ["episodes", id, season] as const,
   search: (q: string) => ["search", q] as const,
+  folders: (kind: string, root?: number, path?: string) => ["folders", kind, root, path] as const,
   libraries: ["admin", "libraries"] as const,
   scanJobs: ["admin", "scan-jobs"] as const,
 };
@@ -102,3 +105,11 @@ export const fetchDrives = () => data(api.GET("/api/v1/admin/filesystem/roots"))
 export const fetchFolder = (path: string) =>
   data(api.GET("/api/v1/admin/filesystem/browse", { params: { query: { path } } })) as Promise<BrowseResult>;
 
+
+/** Anime or shows as laid out on disk: one folder's sub-folders and files (top level when root is undefined). */
+export const useFolder = (kind: FolderKind, root: number | undefined, path: string | undefined) =>
+  useQuery({
+    queryKey: keys.folders(kind, root, path),
+    queryFn: () =>
+      data(api.GET("/api/v1/folders", { params: { query: { kind, root, path } } })) as Promise<FolderListing>,
+  });

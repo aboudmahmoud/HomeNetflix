@@ -52,8 +52,21 @@ public class ThumbnailService {
         if (!WIDTHS.contains(width)) {
             throw new ApiException(ErrorCode.BAD_REQUEST, "Width must be one of " + WIDTHS);
         }
-        Map<String, Object> file = representativeFile(itemId)
-                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "No thumbnail available."));
+        return grab(representativeFile(itemId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "No thumbnail available.")), width);
+    }
+
+    /** A frame of one particular file (folder view: each file shows its own picture). */
+    public Path fileThumbnail(long fileId, int width) {
+        if (!WIDTHS.contains(width)) {
+            throw new ApiException(ErrorCode.BAD_REQUEST, "Width must be one of " + WIDTHS);
+        }
+        return grab(jdbc.sql("SELECT id, size_bytes, duration_ms FROM media_files WHERE id = ? AND status = 'ACTIVE'")
+                .param(fileId).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "No thumbnail available.")), width);
+    }
+
+    private Path grab(Map<String, Object> file, int width) {
         long fileId = ((Number) file.get("id")).longValue();
         long size = ((Number) file.get("size_bytes")).longValue();
         Path cached = cacheDir.resolve(fileId + "-" + Long.toHexString(size) + "-" + width + ".jpg");
@@ -78,7 +91,7 @@ public class ThumbnailService {
             Files.move(tmp, cached, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return cached;
         } catch (IOException e) {
-            log.warn("Thumbnail extraction failed for item {}: {}", itemId, e.getMessage());
+            log.warn("Thumbnail extraction failed for file {}: {}", fileId, e.getMessage());
             throw new ApiException(ErrorCode.NOT_FOUND, "No thumbnail available.");
         } finally {
             concurrent.release();

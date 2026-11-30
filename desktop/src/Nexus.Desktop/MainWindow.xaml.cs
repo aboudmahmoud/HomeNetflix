@@ -39,9 +39,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OpenPlayer(long itemId, long? startPositionMs)
+    private void OpenPlayer(long itemId, long? startPositionMs, long? fileId)
     {
-        var player = new PlayerWindow(_shell, itemId, startPositionMs) { Owner = this };
+        var player = new PlayerWindow(_shell, itemId, startPositionMs, fileId) { Owner = this };
         player.Closed += (_, _) =>
         {
             Activate();

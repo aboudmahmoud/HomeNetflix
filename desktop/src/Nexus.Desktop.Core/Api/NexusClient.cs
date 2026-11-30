@@ -58,6 +58,11 @@ public sealed class NexusClient : IDisposable
     public Task<List<ItemCard>> SearchAsync(string q, CancellationToken ct = default) =>
         GetAsync<List<ItemCard>>("api/v1/search" + Query(("q", q), ("limit", "40")), ct);
 
+    /// <summary>One folder of anime ("ANIME") or shows ("SHOWS") as on disk; the top level when root is null.</summary>
+    public Task<FolderListing> FolderAsync(string kind, long? root, string? path, CancellationToken ct = default) =>
+        GetAsync<FolderListing>("api/v1/folders" + Query(("kind", kind),
+            ("root", root?.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("path", path)), ct);
+
     public Task MarkPlayedAsync(long itemId, bool played, CancellationToken ct = default) =>
         SendAsync(played ? HttpMethod.Post : HttpMethod.Delete, $"api/v1/me/played/{itemId}", null, ct);
 
