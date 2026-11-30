@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { api, data } from "./client";
 import type {
   BrowseResult,
@@ -10,7 +10,6 @@ import type {
   ItemCard,
   ItemDetail,
   Library,
-  Page,
   ScanIssue,
   ScanJob,
   SeasonSummary,
@@ -20,7 +19,6 @@ import type {
 export const keys = {
   info: ["system-info"] as const,
   home: ["home"] as const,
-  items: (type?: string, category?: string, sort?: string) => ["items", type, category, sort] as const,
   item: (id: number) => ["item", id] as const,
   seasons: (id: number) => ["seasons", id] as const,
   episodes: (id: number, season?: number) => ["episodes", id, season] as const,
@@ -35,19 +33,6 @@ export const useSystemInfo = () =>
 
 export const useHome = () =>
   useQuery({ queryKey: keys.home, queryFn: () => data(api.GET("/api/v1/home")) as Promise<HomeRow[]> });
-
-export const useBrowse = (type?: "MOVIE" | "SHOW", category?: string, sort = "title") =>
-  useInfiniteQuery({
-    queryKey: keys.items(type, category, sort),
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      data(
-        api.GET("/api/v1/items", {
-          params: { query: { type, category, sort, cursor: pageParam, limit: 60 } },
-        }),
-      ) as Promise<Page>,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
 
 export const useItem = (id: number) =>
   useQuery({

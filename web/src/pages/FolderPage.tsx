@@ -69,7 +69,7 @@ function FileRow({ file, index }: { file: FileEntry; index: number }) {
   );
 }
 
-/** Anime / TV Shows: folders exactly as on disk, each holding its episodes and sub-folders in file-manager order. */
+/** Movies / TV Shows / Anime: folders exactly as on disk, each holding its episodes and sub-folders in file-manager order. */
 export function FolderPage({ title, kind }: { title: string; kind: FolderKind }) {
   const [params] = useSearchParams();
   const rootParam = params.get("root");

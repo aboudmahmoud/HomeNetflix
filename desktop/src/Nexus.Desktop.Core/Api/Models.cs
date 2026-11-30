@@ -10,8 +10,6 @@ public sealed record ItemCard(
 
 public sealed record HomeRow(string Id, string Title, IReadOnlyList<ItemCard> Items);
 
-public sealed record Page(IReadOnlyList<ItemCard> Items, string? NextCursor, int Total);
-
 public sealed record UserProgress(long PositionMs, long? DurationMs, bool Played);
 
 public sealed record EpisodeRef(long Id, string Title, int? SeasonNumber, int? EpisodeNumber, long PositionMs);

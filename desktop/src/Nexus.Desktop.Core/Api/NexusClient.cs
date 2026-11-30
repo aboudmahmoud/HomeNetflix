@@ -41,14 +41,6 @@ public sealed class NexusClient : IDisposable
 
     public Task<List<HomeRow>> HomeAsync(CancellationToken ct = default) => GetAsync<List<HomeRow>>("api/v1/home", ct);
 
-    public Task<Page> BrowseAsync(string? type, string? category, string sort, string? cursor, int limit = 60,
-        CancellationToken ct = default)
-    {
-        var query = Query(("type", type), ("category", category), ("sort", sort), ("cursor", cursor),
-            ("limit", limit.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        return GetAsync<Page>("api/v1/items" + query, ct);
-    }
-
     public Task<ItemDetail> ItemAsync(long id, CancellationToken ct = default) =>
         GetAsync<ItemDetail>($"api/v1/items/{id}", ct);
 
@@ -58,7 +50,7 @@ public sealed class NexusClient : IDisposable
     public Task<List<ItemCard>> SearchAsync(string q, CancellationToken ct = default) =>
         GetAsync<List<ItemCard>>("api/v1/search" + Query(("q", q), ("limit", "40")), ct);
 
-    /// <summary>One folder of anime ("ANIME") or shows ("SHOWS") as on disk; the top level when root is null.</summary>
+    /// <summary>One folder of movies ("MOVIES"), shows ("SHOWS") or anime ("ANIME") as on disk; the top level when root is null.</summary>
     public Task<FolderListing> FolderAsync(string kind, long? root, string? path, CancellationToken ct = default) =>
         GetAsync<FolderListing>("api/v1/folders" + Query(("kind", kind),
             ("root", root?.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("path", path)), ct);

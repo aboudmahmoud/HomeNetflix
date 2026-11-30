@@ -33,4 +33,4 @@ export type EpisodeRef = Req<Schemas["EpisodeRef"]>;
 export type FolderListing = Req<Schemas["FolderListing"]>;
 export type FolderEntry = Req<Schemas["FolderEntry"]>;
 export type FileEntry = Req<Schemas["FileEntry"]>;
-export type FolderKind = "ANIME" | "SHOWS";
+export type FolderKind = "MOVIES" | "SHOWS" | "ANIME";

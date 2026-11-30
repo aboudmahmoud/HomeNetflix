@@ -62,6 +62,9 @@ class MediaNameParserTests {
             [SubsPlease] Frieren - 12 (1080p) [ABCD1234].mkv                    | Frieren         | 1 | 12
             [Group] Attack on Titan S2 - 05 [720p].mkv                          | Attack on Titan | 2 | 5
             One Piece/[Fansub] One Piece - 1071 [1080p].mkv                     | One Piece       | 1 | 1071
+            7 Seeds/(2019) 7 Seeds/[Mo7tas] 7 Seeds - S01E03 [BD 1080p] [NetFlix].mkv | 7 Seeds  | 1 | 3
+            Ben 10/(2005 - 2008) Ben 10/(2005) Ben 10/Ben 10 - 07.mkv           | Ben 10          | 1 | 7
+            [ Adventure Time ] [ S01 ] [ Arabic] [ H264 ] ]/Adventure Time - 04.mp4 | Adventure Time | 1 | 4
             """)
     void anime(String path, String show, int season, int episode) {
         ParsedMedia parsed = parser.parse(path, Hint.ANIME);
@@ -69,6 +72,13 @@ class MediaNameParserTests {
         assertThat(parsed.title()).isEqualTo(show);
         assertThat(parsed.season()).isEqualTo(season);
         assertThat(parsed.episode()).isEqualTo(episode);
+    }
+
+    @org.junit.jupiter.api.Test
+    void bracketedYearInFrontIsTheYearNotTheEndOfTheName() {
+        ParsedMedia parsed = parser.parse("Ben 10/(2016) Ben 10/Ben 10 - 07.mkv", Hint.ANIME);
+        assertThat(parsed.title()).isEqualTo("Ben 10");
+        assertThat(parsed.year()).isEqualTo(2016);
     }
 
     @org.junit.jupiter.api.Test

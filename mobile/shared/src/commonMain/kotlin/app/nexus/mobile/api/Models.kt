@@ -27,9 +27,6 @@ data class ItemCard(
 data class HomeRow(val id: String, val title: String, val items: List<ItemCard>)
 
 @Serializable
-data class Page(val items: List<ItemCard>, val nextCursor: String? = null, val total: Int = 0)
-
-@Serializable
 data class UserProgress(val positionMs: Long = 0, val durationMs: Long? = null, val played: Boolean = false)
 
 @Serializable

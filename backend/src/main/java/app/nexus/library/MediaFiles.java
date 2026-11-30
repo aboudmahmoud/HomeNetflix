@@ -75,6 +75,32 @@ public class MediaFiles {
         });
     }
 
+
+    /**
+     * Unlinks every present file of a library from its title so the catalog can identify them again (after the
+     * name rules improved). Returns file id → the title it was linked to, so watch progress can follow the file.
+     */
+    @Transactional
+    public Map<Long, Long> unlinkForReidentification(long libraryId) {
+        Map<Long, Long> previous = new LinkedHashMap<>();
+        for (Object[] row : files.findActiveLinks(libraryId)) {
+            previous.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        }
+        files.unlinkActive(libraryId);
+        return previous;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Long> links(Collection<Long> fileIds) {
+        Map<Long, Long> result = new LinkedHashMap<>();
+        files.findAllById(fileIds).forEach(f -> {
+            if (f.getMediaItemId() != null) {
+                result.put(f.getId(), f.getMediaItemId());
+            }
+        });
+        return result;
+    }
+
     private static FileView view(MediaFile f) {
         Library library = f.getFolder().getLibrary();
         return new FileView(f.getId(), library.getId(), library.getContentType(), library.effectiveCategory(),

@@ -41,16 +41,7 @@ class NexusApi(val baseUrl: String, engine: HttpClient = defaultHttpClient()) {
 
     suspend fun home(): List<HomeRow> = get("api/v1/home").body()
 
-    suspend fun browse(type: String?, category: String?, sort: String, cursor: String?, limit: Int = 60): Page =
-        checked(http.get("api/v1/items") {
-            parameter("type", type)
-            parameter("category", category)
-            parameter("sort", sort)
-            parameter("cursor", cursor)
-            parameter("limit", limit)
-        }).body()
-
-    /** One folder of anime ("ANIME") or shows ("SHOWS") as on disk; the top level when [root] is null. */
+    /** One folder of movies ("MOVIES"), shows ("SHOWS") or anime ("ANIME") as on disk; the top level when [root] is null. */
     suspend fun folder(kind: String, root: Long?, path: String?): FolderListing =
         checked(http.get("api/v1/folders") {
             parameter("kind", kind)

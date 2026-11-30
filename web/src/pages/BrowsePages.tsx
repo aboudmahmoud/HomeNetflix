@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useBrowse, useHome, useSearch } from "../api/queries";
+import { useHome, useSearch } from "../api/queries";
 import { EmptyState, ErrorBox, Hero, Row, Spinner, TitleCard } from "../components/ui";
 import { errorMessage } from "../api/client";
 
@@ -34,66 +34,6 @@ export function HomePage() {
           <Row key={row.id} title={row.title} items={row.items} to={ROW_LINKS[row.id]} />
         ))}
       </div>
-    </div>
-  );
-}
-
-const SORTS = [
-  { value: "title", label: "A–Z" },
-  { value: "-addedAt", label: "Recently added" },
-  { value: "-year", label: "Release year" },
-];
-
-export function BrowsePage({ title, type, category }: { title: string; type?: "MOVIE" | "SHOW"; category?: string }) {
-  const [params, setParams] = useSearchParams();
-  const sort = params.get("sort") ?? "title";
-  const browse = useBrowse(type, category, sort);
-  const sentinel = useRef<HTMLDivElement>(null);
-
-  // Infinite scroll: load the next page when the bottom sentinel comes into view.
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0]?.isIntersecting && browse.hasNextPage && !browse.isFetchingNextPage) browse.fetchNextPage();
-    }, { rootMargin: "600px" });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [browse]);
-
-  const items = browse.data?.pages.flatMap((p) => p.items) ?? [];
-  const total = browse.data?.pages[0]?.total ?? 0;
-  return (
-    <div className="px-4 pb-16 pt-28 md:px-12 md:pt-24">
-      <div className="mb-6 flex flex-wrap items-end gap-4">
-        <h1 className="text-3xl font-bold">{title}</h1>
-        {total > 0 && <span className="pb-1 text-sm text-muted">{total} title{total === 1 ? "" : "s"}</span>}
-        <select
-          value={sort}
-          onChange={(e) => setParams({ sort: e.target.value })}
-          className="ml-auto rounded-md border border-line bg-surface-2 px-3 py-1.5 text-sm"
-          aria-label="Sort"
-        >
-          {SORTS.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
-        </select>
-      </div>
-      {browse.isLoading ? (
-        <Spinner />
-      ) : browse.error ? (
-        <ErrorBox message={errorMessage(browse.error)} />
-      ) : items.length === 0 ? (
-        <NoLibraryYet />
-      ) : (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-          {items.map((item) => (
-            <TitleCard key={item.id} item={item} />
-          ))}
-        </div>
-      )}
-      <div ref={sentinel} className="h-8" />
-      {browse.isFetchingNextPage && <Spinner label="Loading more" />}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Browsing anime and shows the way they sit on disk: each folder in a library shows as a folder, holding its files
+ * Browsing movies, shows and anime the way they sit on disk: each folder in a library shows as a folder, holding its files
  * and sub-folders in the order a file manager would sort them ("Episode 2" before "Episode 10"). The top level
  * merges the root folders of every matching library.
  */
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class FolderQueries {
 
     /** Which titles a folder view shows. */
-    public enum Kind { ANIME, SHOWS }
+    public enum Kind { MOVIES, SHOWS, ANIME }
 
     public record Crumb(long rootId, String path, String name) {
     }
@@ -93,7 +93,11 @@ public class FolderQueries {
     private List<Row> rows(Kind kind, Long rootId, String prefix, long userId) {
         String filter = switch (kind) {
             case ANIME -> "i.category = 'ANIME'";
-            case SHOWS -> "i.category <> 'ANIME' AND (l.content_type = 'SHOWS' OR i.type = 'EPISODE')";
+            // Every file shows in exactly one tab: by library type, and by what it is in a mixed library.
+            case MOVIES -> "i.category <> 'ANIME' AND (l.content_type = 'MOVIES'"
+                    + " OR (l.content_type = 'MIXED' AND i.type = 'MOVIE'))";
+            case SHOWS -> "i.category <> 'ANIME' AND (l.content_type = 'SHOWS'"
+                    + " OR (l.content_type = 'MIXED' AND i.type = 'EPISODE'))";
         };
         StringBuilder sql = new StringBuilder("""
                 SELECT f.id AS file_id, f.library_folder_id AS root_id, replace(f.relative_path, '\\', '/') AS path,

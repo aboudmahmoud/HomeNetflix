@@ -7,7 +7,7 @@ import { ApiError } from "./api/client";
 import { useSystemInfo } from "./api/queries";
 import { Layout } from "./components/Layout";
 import { Spinner, ErrorBox } from "./components/ui";
-import { BrowsePage, HomePage, SearchPage } from "./pages/BrowsePages";
+import { HomePage, SearchPage } from "./pages/BrowsePages";
 import { TitlePage } from "./pages/TitlePage";
 import { LibrariesPage } from "./pages/LibrariesPage";
 import { PlayerPage } from "./pages/PlayerPage";
@@ -43,7 +43,7 @@ const router = createBrowserRouter([
     element: <Shell />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: "movies", element: <BrowsePage key="movies" title="Movies" type="MOVIE" /> },
+      { path: "movies", element: <FolderPage key="movies" title="Movies" kind="MOVIES" /> },
       { path: "shows", element: <FolderPage key="shows" title="TV Shows" kind="SHOWS" /> },
       { path: "anime", element: <FolderPage key="anime" title="Anime" kind="ANIME" /> },
       { path: "title/:id", element: <TitlePage /> },

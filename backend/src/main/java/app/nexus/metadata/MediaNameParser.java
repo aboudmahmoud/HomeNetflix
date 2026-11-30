@@ -30,7 +30,11 @@ public class MediaNameParser {
     private static final Pattern SPECIALS_DIR = Pattern.compile("(?i)^(?:specials?|extras? episodes?|ova|ovas)$");
     private static final Pattern LEADING_EPISODE = Pattern.compile("(?i)^(?:e|ep|episode)?[ ._-]*(\\d{1,3})(?![0-9])(?:[ ._-]+(.*))?$");
     private static final Pattern YEAR = Pattern.compile("(?<![0-9])((?:19|20)\\d{2})(?![0-9])");
-    private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*]");
+    private static final Pattern FOLDER_SEASON = Pattern.compile(
+            "(?i)(?<![a-z0-9])(?:s\\d{1,2}(?:\\s*-\\s*s?\\d{1,2})?|seasons?\\s*\\d{1,2}(?:\\s*-\\s*\\d{1,2})?|\\d{1,2}(?:st|nd|rd|th) season)(?![a-z0-9])");
+    private static final Pattern LEADING_YEAR =Pattern.compile(
+            "^[\\s(\\[{]+((?:19|20)\\d{2})(?:\\s*[-–]\\s*(?:(?:19|20)\\d{2})?)?\\s*[)\\]}]+\\s*");
+    private static final Pattern BRACKETS =Pattern.compile("\\[[^\\]]*]");
     private static final Pattern EDITION_TAG = Pattern.compile("(?i)\\{edition-([^}]+)}");
     private static final Pattern EDITION_PHRASE = Pattern.compile(
             "(?i)\\b(director'?s cut|extended (?:cut|edition)|theatrical(?: cut)?|unrated(?: cut)?|final cut|special edition|ultimate edition|imax edition)\\b");
@@ -126,7 +130,7 @@ public class MediaNameParser {
     private ParsedMedia episode(TitleYear showFolder, String showFromFile, int season, int episode, Integer end,
                                 Integer absolute, String episodeTitle, LocalDate airDate, String edition) {
         TitleYear fromFile = titleYear(showFromFile);
-        TitleYear show = showFolder != null ? showFolder : fromFile;
+        TitleYear show = showFolder != null && !showFolder.title().isBlank() ? showFolder : fromFile;
         String title = show == null || show.title().isBlank() ? "Unknown Show" : show.title();
         return new ParsedMedia(ParsedMedia.Kind.EPISODE, title, show == null ? null : show.year(), season, episode,
                 end, absolute, episodeTitle, airDate, edition);
@@ -139,9 +143,21 @@ public class MediaNameParser {
         }
         String last = dirs.getLast();
         if (seasonOf(last) != null) {
-            return dirs.size() >= 2 ? titleYear(clean(dirs.get(dirs.size() - 2))) : null;
+            return dirs.size() >= 2 ? withoutSeason(titleYear(clean(dirs.get(dirs.size() - 2)))) : null;
         }
-        return titleYear(clean(last));
+        return withoutSeason(titleYear(clean(last)));
+    }
+
+    /** "Adventure Time S06", "Rick and Morty S01 - S04", "Show Season 2" → the show's name. */
+    private static TitleYear withoutSeason(TitleYear folder) {
+        Matcher m = FOLDER_SEASON.matcher(folder.title());
+        if (m.find() && m.start() > 0) {
+            String title = tidy(folder.title().substring(0, m.start()));
+            if (!title.isBlank()) {
+                return new TitleYear(title, folder.year());
+            }
+        }
+        return folder;
     }
 
     private static Integer seasonOf(String dir) {
@@ -184,8 +200,20 @@ public class MediaNameParser {
     private record TitleYear(String title, Integer year) {
     }
 
-    /** Title is everything before the last plausible year (a year at position 0 is part of the title: "2001 ..."). */
+    /**
+     * Title is everything before the last plausible year (a year at position 0 is part of the title: "2001 ...").
+     * A bracketed year (or year range) in front is the year, not the end of the title: "(2019) 7 Seeds",
+     * "(2005 - 2008) Ben 10".
+     */
     private static TitleYear titleYear(String cleaned) {
+        Matcher lead = LEADING_YEAR.matcher(cleaned);
+        if (lead.find()) {
+            String rest = cleaned.substring(lead.end());
+            TitleYear after = titleYear(rest);
+            if (!after.title().isBlank()) {
+                return new TitleYear(after.title(), after.year() != null ? after.year() : Integer.valueOf(lead.group(1)));
+            }
+        }
         Matcher m = YEAR.matcher(cleaned);
         int start = -1;
         Integer year = null;
@@ -204,7 +232,9 @@ public class MediaNameParser {
     /** Removes release-group brackets, edition tags and separators. */
     static String clean(String raw) {
         String s = EDITION_TAG.matcher(raw).replaceAll(" ");
-        s = BRACKETS.matcher(s).replaceAll(" ");
+        String unbracketed = BRACKETS.matcher(s).replaceAll(" ");
+        // "[ Adventure Time ] [ S01 ] [ Arabic ]": when everything is bracketed, the brackets hold the name.
+        s = unbracketed.codePoints().anyMatch(Character::isLetter) ? unbracketed : s.replaceAll("[\\[\\]]", " ");
         s = s.replace('_', ' ');
         // Dots and underscores are word separators in release names, but keep dots inside initialisms (S.H.I.E.L.D).
         s = s.replaceAll("(?<![A-Z])\\.|\\.(?![A-Z]\\b)", " ");

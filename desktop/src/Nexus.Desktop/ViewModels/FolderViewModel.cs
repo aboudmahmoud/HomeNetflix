@@ -60,7 +60,7 @@ public sealed partial class CrumbViewModel(string name, long? rootId, string? pa
 }
 
 /// <summary>
-/// Anime / TV Shows as they sit on disk: a folder's sub-folders as tiles and its video files as a numbered list in
+/// Movies / TV Shows / Anime as they sit on disk: a folder's sub-folders as tiles and its video files as a numbered list in
 /// file-manager order. Each folder is its own page, so Back walks up the way it came.
 /// </summary>
 public sealed partial class FolderViewModel(Shell shell, string navKey, string title, string kind, long? rootId,

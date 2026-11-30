@@ -42,7 +42,7 @@ import app.nexus.mobile.api.NexusApi
 import coil3.compose.AsyncImage
 
 /**
- * Anime / TV Shows as they sit on disk: a folder's sub-folders as tiles and its video files as a numbered list in
+ * Movies / TV Shows / Anime as they sit on disk: a folder's sub-folders as tiles and its video files as a numbered list in
  * file-manager order. Each folder is its own screen, so Back walks up the way it came.
  */
 @Composable

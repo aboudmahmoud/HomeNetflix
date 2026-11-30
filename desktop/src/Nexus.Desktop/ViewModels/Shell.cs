@@ -136,7 +136,7 @@ public sealed partial class Shell : ObservableObject
     {
         PageViewModel page = key switch
         {
-            "movies" => new BrowseViewModel(this, key, "Movies", "MOVIE", null),
+            "movies" => new FolderViewModel(this, key, "Movies", "MOVIES", null, null),
             "shows" => new FolderViewModel(this, key, "TV Shows", "SHOWS", null, null),
             "anime" => new FolderViewModel(this, key, "Anime", "ANIME", null, null),
             "libraries" => new LibrariesViewModel(this, startAdding: false),

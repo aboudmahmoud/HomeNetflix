@@ -8,7 +8,6 @@
         FontFamily="{StaticResource UiFont}">
   <Window.Resources>
     <DataTemplate DataType="{x:Type vm:HomeViewModel}"><views:HomeView /></DataTemplate>
-    <DataTemplate DataType="{x:Type vm:BrowseViewModel}"><views:BrowseView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:FolderViewModel}"><views:FolderView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SearchViewModel}"><views:SearchView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:TitleViewModel}"><views:TitleView /></DataTemplate>

@@ -28,10 +28,9 @@ import app.nexus.mobile.platform.PlatformBackHandler
 
 sealed interface Screen {
     data object Home : Screen
-    data class Browse(val key: String, val title: String, val type: String?, val category: String?) : Screen
     data object Search : Screen
     data class Title(val id: Long) : Screen
-    /** Anime / shows as on disk: one folder ([rootId] null = the top level of every matching library). */
+    /** Movies / shows / anime as on disk: one folder ([rootId] null = the top level of every matching library). */
     data class Folder(val key: String, val title: String, val kind: String, val rootId: Long?, val path: String?) : Screen
     data class Player(val itemId: Long, val startPositionMs: Long?, val fileId: Long? = null) : Screen
 }
@@ -40,7 +39,7 @@ private data class Tab(val screen: Screen, val label: String, val icon: ImageVec
 
 private val Tabs = listOf(
     Tab(Screen.Home, "Home", NexusIcons.Home),
-    Tab(Screen.Browse("movies", "Movies", "MOVIE", null), "Movies", NexusIcons.Movie),
+    Tab(Screen.Folder("movies", "Movies", "MOVIES", null, null), "Movies", NexusIcons.Movie),
     Tab(Screen.Folder("shows", "TV Shows", "SHOWS", null, null), "Shows", NexusIcons.Tv),
     Tab(Screen.Folder("anime", "Anime", "ANIME", null, null), "Anime", NexusIcons.Star),
     Tab(Screen.Search, "Search", NexusIcons.Search),
@@ -171,7 +170,6 @@ private fun MainScaffold(state: AppState, api: NexusApi) {
             val refresh = state.refreshKey
             when (screen) {
                 Screen.Home -> HomeScreen(api, state, refresh)
-                is Screen.Browse -> BrowseScreen(api, state, screen, refresh)
                 is Screen.Folder -> FolderScreen(api, state, screen, refresh)
                 Screen.Search -> SearchScreen(api, state)
                 is Screen.Title -> TitleScreen(api, state, screen.id, refresh)

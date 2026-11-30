@@ -103,6 +103,10 @@ class LibraryScanIntegrationTests extends IntegrationTestSupport {
         assertThat(fileThumb.header("Content-Type")).isEqualTo("image/jpeg");
         assertThat(http.get("/api/v1/folders?kind=ANIME").body().get("folders").valueStream()
                 .map(f -> f.get("name").asString())).contains("Fixture Anime").doesNotContain("Fixture Show");
+        var moviesTop = http.get("/api/v1/folders?kind=MOVIES").body();
+        assertThat(moviesTop.get("folders").size() + moviesTop.get("files").size()).isPositive();
+        assertThat(moviesTop.get("folders").valueStream().map(f -> f.get("name").asString()))
+                .doesNotContain("Fixture Show", "Fixture Anime");
 
         // Search and home rows.
         var search = http.get("/api/v1/search?q=fixture%20ret").body();

@@ -108,15 +108,16 @@ class CatalogController {
 
 
     @GetMapping("/folders")
-    @Operation(summary = "Anime or shows as they are laid out on disk: the folders and files inside one folder, "
+    @Operation(summary = "Movies, shows or anime as they are laid out on disk: the folders and files inside one folder, "
             + "in file-manager order. Without root/path, the top level of every matching library.")
     FolderListing folders(Viewer principal, @RequestParam String kind,
                           @RequestParam(required = false) Long root,
                           @RequestParam(required = false) String path) {
         FolderQueries.Kind k = switch (kind) {
+            case "MOVIES" -> FolderQueries.Kind.MOVIES;
             case "ANIME" -> FolderQueries.Kind.ANIME;
             case "SHOWS" -> FolderQueries.Kind.SHOWS;
-            default -> throw new ApiException(ErrorCode.BAD_REQUEST, "kind must be ANIME or SHOWS.");
+            default -> throw new ApiException(ErrorCode.BAD_REQUEST, "kind must be MOVIES, SHOWS or ANIME.");
         };
         return folders.list(k, root, path, principal.userId());
     }

@@ -251,7 +251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Anime or shows as they are laid out on disk: the folders and files inside one folder, in file-manager order. Without root/path, the top level of every matching library. */
+        /** Movies, shows or anime as they are laid out on disk: the folders and files inside one folder, in file-manager order. Without root/path, the top level of every matching library. */
         get: operations["folders"];
         put?: never;
         post?: never;

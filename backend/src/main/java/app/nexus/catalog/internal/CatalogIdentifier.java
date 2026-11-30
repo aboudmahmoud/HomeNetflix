@@ -2,8 +2,11 @@ package app.nexus.catalog.internal;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,6 +65,42 @@ class CatalogIdentifier implements LibraryScanHandler {
         }
     }
 
+    /**
+     * Identifies every file of a library again with the current rules. Titles keep their id when they still match;
+     * when a file moves to another title, its watch progress and history go with it.
+     */
+    public void reidentify(long libraryId) {
+        Map<Long, Long> before = mediaFiles.unlinkForReidentification(libraryId);
+        List<FileView> unlinked = mediaFiles.unlinked(libraryId);
+        for (int i = 0; i < unlinked.size(); i += BATCH) {
+            List<FileView> batch = unlinked.subList(i, Math.min(unlinked.size(), i + BATCH));
+            tx.executeWithoutResult(s -> batch.forEach(this::identify));
+        }
+        Map<Long, Long> after = mediaFiles.links(before.keySet());
+        tx.executeWithoutResult(s -> {
+            Set<Long> stillUsed = new HashSet<>(after.values());
+            before.forEach((fileId, oldItem) -> {
+                Long newItem = after.get(fileId);
+                if (newItem == null || newItem.equals(oldItem)) {
+                    return;
+                }
+                jdbc.sql("""
+                                INSERT OR IGNORE INTO playback_progress (user_id, media_item_id, position_ms, duration_ms, played,
+                                  play_count, audio_language, subtitle_language, last_played_at, updated_at)
+                                SELECT user_id, ?, position_ms, duration_ms, played, play_count, audio_language,
+                                  subtitle_language, last_played_at, updated_at
+                                FROM playback_progress WHERE media_item_id = ?""")
+                        .params(newItem, oldItem).update();
+                if (!stillUsed.contains(oldItem)) {
+                    jdbc.sql("UPDATE watch_history SET media_item_id = ? WHERE media_item_id = ?").params(newItem, oldItem).update();
+                }
+            });
+            prune(libraryId);
+        });
+        long moved = before.entrySet().stream().filter(e -> !e.getValue().equals(after.get(e.getKey()))).count();
+        log.info("Identified {} file(s) of library {} again; {} moved to another title", before.size(), libraryId, moved);
+    }
+
     private void identify(FileView file) {
         ParsedMedia parsed = parser.parse(file.relativePath(), hint(file.contentType()));
         long itemId = parsed.kind() == ParsedMedia.Kind.MOVIE ? movie(file, parsed) : episode(file, parsed);
@@ -101,8 +140,11 @@ class CatalogIdentifier implements LibraryScanHandler {
     private long episode(FileView file, ParsedMedia parsed) {
         Category category = file.libraryCategory() != null ? file.libraryCategory() : Category.TV;
         String showSort = MediaNameParser.sortTitle(parsed.title());
-        long showId = jdbc.sql("SELECT id FROM media_items WHERE library_id = ? AND type = 'SHOW' AND sort_title = ? ORDER BY id LIMIT 1")
-                .params(file.libraryId(), showSort).query(Long.class).optional()
+        // Same name but a different year is a different show ("Ben 10 (2005)" and "Ben 10 (2016)").
+        long showId = jdbc.sql("""
+                        SELECT id FROM media_items
+                        WHERE library_id = ? AND type = 'SHOW' AND sort_title = ? AND year IS ? ORDER BY id LIMIT 1""")
+                .params(file.libraryId(), showSort, parsed.year()).query(Long.class).optional()
                 .orElseGet(() -> {
                     long id = insert("SHOW", category, file.libraryId(), null, null, parsed.title(), parsed.year(),
                             null, null, null, null, false);
@@ -117,11 +159,12 @@ class CatalogIdentifier implements LibraryScanHandler {
                         seasonNumber == 0 ? "Specials" : "Season " + seasonNumber, null, seasonNumber, null, null, null,
                         seasonNumber == 0));
 
-        Optional<Long> existingEpisode = parsed.episode() == null
-                ? jdbc.sql("SELECT id FROM media_items WHERE type = 'EPISODE' AND parent_id = ? AND episode_number IS NULL AND title = ?")
-                        .params(seasonId, parsed.episodeTitle()).query(Long.class).optional()
-                : jdbc.sql("SELECT id FROM media_items WHERE type = 'EPISODE' AND parent_id = ? AND episode_number = ?")
-                        .params(seasonId, parsed.episode()).query(Long.class).optional();
+        List<Long> candidates = parsed.episode() == null
+                ? jdbc.sql("SELECT id FROM media_items WHERE type = 'EPISODE' AND parent_id = ? AND episode_number IS NULL AND title = ? ORDER BY id")
+                        .params(seasonId, parsed.episodeTitle()).query(Long.class).list()
+                : jdbc.sql("SELECT id FROM media_items WHERE type = 'EPISODE' AND parent_id = ? AND episode_number = ? ORDER BY id")
+                        .params(seasonId, parsed.episode()).query(Long.class).list();
+        Optional<Long> existingEpisode = candidates.stream().filter(id -> sameFolder(id, file.id())).findFirst();
         if (existingEpisode.isPresent()) {
             return existingEpisode.get();
         }
@@ -135,6 +178,29 @@ class CatalogIdentifier implements LibraryScanHandler {
         // The show moves to the front of "Recently added" when it gets a new episode.
         jdbc.sql("UPDATE media_items SET updated_at = ? WHERE id = ?").params(now(), showId).update();
         return episodeId;
+    }
+
+    /**
+     * Two files are versions of one episode (1080p and 4K) only when they sit in the same folder; the same number in
+     * another folder is another episode (extras folders, re-releases). An episode with no file left is reused, which
+     * keeps its id and watch progress when files are identified again.
+     */
+    private boolean sameFolder(long episodeId, long fileId) {
+        List<String> dirs = jdbc.sql("""
+                        SELECT f.library_folder_id || ':' || replace(f.relative_path, '\\', '/') FROM media_files f
+                        WHERE f.media_item_id = ? AND f.id <> ?""")
+                .params(episodeId, fileId).query(String.class).list();
+        if (dirs.isEmpty()) {
+            return true;
+        }
+        String mine = jdbc.sql("SELECT library_folder_id || ':' || replace(relative_path, '\\', '/') FROM media_files WHERE id = ?")
+                .param(fileId).query(String.class).single();
+        return dirs.stream().anyMatch(d -> parent(d).equals(parent(mine)));
+    }
+
+    private static String parent(String path) {
+        int slash = path.lastIndexOf('/');
+        return slash < 0 ? path.substring(0, path.indexOf(':') + 1) : path.substring(0, slash);
     }
 
     private long insert(String type, Category category, long libraryId, Long parentId, Long showId, String title,
