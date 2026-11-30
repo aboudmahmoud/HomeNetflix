@@ -20,8 +20,30 @@
   }, {
     "description" : "Watched state and history of the signed-in profile",
     "name" : "Progress"
+  }, {
+    "description" : "Server status for the desktop dashboard (server PC only)",
+    "name" : "Dashboard"
   } ],
   "paths" : {
+    "/api/v1/admin/dashboard" : {
+      "get" : {
+        "operationId" : "dashboard",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DashboardResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Snapshot of server status, resource use and active streams",
+        "tags" : [ "Dashboard" ]
+      }
+    },
     "/api/v1/admin/filesystem/browse" : {
       "get" : {
         "operationId" : "browse",
@@ -385,6 +407,27 @@
         },
         "summary" : "Files that could not be read or analysed during a scan",
         "tags" : [ "Admin: libraries and scanning" ]
+      }
+    },
+    "/api/v1/admin/system/shutdown" : {
+      "post" : {
+        "operationId" : "shutdown",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "restart",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : true
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Stop the server gracefully (finishes requests, stops conversions, closes the database). restart=true exits with code 0 so the service host starts it again; restart=false exits with code 3, which tells the service host to stop as well.",
+        "tags" : [ "System" ]
       }
     },
     "/api/v1/home" : {
@@ -1059,6 +1102,48 @@
   },
   "components" : {
     "schemas" : {
+      "ActiveStream" : {
+        "type" : "object",
+        "properties" : {
+          "client" : {
+            "type" : "string"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lastActivity" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "paused" : {
+            "type" : "boolean"
+          },
+          "positionMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sessionId" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "transcoding" : {
+            "type" : "boolean"
+          },
+          "type" : {
+            "type" : "string"
+          }
+        }
+      },
       "AddFolderRequest" : {
         "type" : "object",
         "properties" : {
@@ -1146,6 +1231,33 @@
         },
         "required" : [ "contentType", "folders", "name" ]
       },
+      "DashboardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "disks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DiskStatus"
+            }
+          },
+          "machine" : {
+            "$ref" : "#/components/schemas/MachineStatus"
+          },
+          "server" : {
+            "$ref" : "#/components/schemas/ServerStatus"
+          },
+          "streams" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ActiveStream"
+            }
+          },
+          "transcodes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "DeviceProfileRequest" : {
         "type" : "object",
         "description" : "What the client can decode. Codec names as ffprobe reports them (h264, hevc, av1, vp9, aac, ac3, eac3, opus, mp3...), containers mp4, webm, matroska, mov; protocols http and/or hls. selectsAudioTrack: the player switches audio tracks inside a file itself (native players). highBitDepthH264: the player decodes 10-bit H.264.",
@@ -1194,6 +1306,22 @@
           },
           "path" : {
             "type" : "string"
+          }
+        }
+      },
+      "DiskStatus" : {
+        "type" : "object",
+        "properties" : {
+          "freeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "totalBytes" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -1585,6 +1713,39 @@
           }
         }
       },
+      "MachineStatus" : {
+        "type" : "object",
+        "properties" : {
+          "cpuPercent" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "memoryTotalBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memoryUsedBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "processors" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serverCpuPercent" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "serverMemoryMaxBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "serverMemoryUsedBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "NextEpisode" : {
         "type" : "object",
         "properties" : {
@@ -1744,6 +1905,41 @@
             "type" : "string"
           },
           "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ServerStatus" : {
+        "type" : "object",
+        "properties" : {
+          "addresses" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "dataDir" : {
+            "type" : "string"
+          },
+          "port" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "serverId" : {
+            "type" : "string"
+          },
+          "serverName" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "uptimeSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "version" : {
             "type" : "string"
           }
         }

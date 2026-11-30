@@ -34,6 +34,7 @@ import app.nexus.playback.internal.DecisionEngine.Decision;
 import app.nexus.playback.internal.DecisionEngine.DeviceProfile;
 import app.nexus.playback.internal.DecisionEngine.MediaInfo;
 import app.nexus.playback.internal.DecisionEngine.Method;
+import app.nexus.playback.ActivePlayback;
 import app.nexus.progress.ProgressService;
 
 /**
@@ -46,7 +47,7 @@ import app.nexus.progress.ProgressService;
  * process is stopped.
  */
 @Service
-public class PlaybackService {
+public class PlaybackService implements ActivePlayback {
 
     private static final Logger log = LoggerFactory.getLogger(PlaybackService.class);
     static final Duration IDLE_TIMEOUT = Duration.ofSeconds(90);
@@ -127,6 +128,9 @@ public class PlaybackService {
         volatile long positionMs;
         volatile long startPositionMs;
         volatile Instant lastActivity;
+        volatile boolean paused;
+        volatile String client = "Unknown device";
+        volatile Instant startedAt;
 
         Session(String id, long userId, TitleInfo title, FileView file, List<StreamView> streams,
                 MediaInfo media, DeviceProfile profile, String token, long historyId) {
@@ -175,6 +179,7 @@ public class PlaybackService {
         session.audioIndex = audioIndex;
         session.maxBitrate = maxBitrate == null || maxBitrate <= 0 ? null : maxBitrate;
         session.lastActivity = clock.instant();
+        session.startedAt = session.lastActivity;
         session.startPositionMs = start;
         session.positionMs = start;
         sessions.put(id, session);
@@ -213,6 +218,7 @@ public class PlaybackService {
         Session s = owned(principal, sessionId);
         s.lastActivity = clock.instant();
         s.positionMs = Math.max(0, positionMs);
+        s.paused = paused;
         progress.recordPosition(s.userId, s.title.id(), s.positionMs, s.file.durationMs());
         updateRow(s, paused ? "PAUSED" : "ACTIVE");
     }
@@ -221,6 +227,24 @@ public class PlaybackService {
         Session s = owned(principal, sessionId);
         s.positionMs = Math.max(0, positionMs);
         end(s, true);
+    }
+
+    /** Labels the device that started a session (shown on the server dashboard). */
+    public void describeClient(String sessionId, String client) {
+        Session s = sessions.get(sessionId);
+        if (s != null && client != null && !client.isBlank()) {
+            s.client = client;
+        }
+    }
+
+    @Override
+    public List<ActiveStream> activeStreams() {
+        return sessions.values().stream()
+                .sorted(Comparator.comparing((Session s) -> s.startedAt))
+                .map(s -> new ActiveStream(s.id, s.title.displayTitle(), s.title.type(), s.decision.method().name(),
+                        !s.decision.copyVideo(), s.paused, s.positionMs, s.file.durationMs(), s.client,
+                        s.startedAt, s.lastActivity))
+                .toList();
     }
 
     // ------------------------------------------------------------------ stream access (token-authenticated)

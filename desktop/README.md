@@ -7,7 +7,8 @@ server PC. No sign-in: it connects to the server and opens Home.
 desktop/
   Nexus.Desktop.slnx
   src/Nexus.Desktop.Core/     API client, models, settings, desktop device profile (no UI)
-  src/Nexus.Desktop/          WPF app: views, view models (CommunityToolkit.Mvvm), LibVLCSharp player
+  src/Nexus.Desktop/          WPF app: views, view models (CommunityToolkit.Mvvm), LibVLCSharp player, dashboard
+  src/Nexus.ServiceHost/      keeps the server running (console or Windows service)
   tests/Nexus.Desktop.Core.Tests/
 ```
 
@@ -37,6 +38,37 @@ the choice is saved in `%APPDATA%\Nexus\desktop.json`.
 - Keys: Space/K play-pause, ←/→ 10 s, ↑/↓ volume, M mute, F/F11 full screen, N next episode, Esc back.
   In the main window: Ctrl+F search, Alt+← back.
 
+## Server dashboard (Server tab)
+
+On the server PC the **Server** tab shows whether the server is running and for how long, the addresses other devices
+connect to (with Copy), CPU and memory for the whole PC and for the server, free space per drive, who is watching
+what (device, position, whether the file is played as-is or converted) and recent scans. It refreshes every 2 s.
+Buttons: **Start server** (when it is not running), **Restart**, **Stop**; **Start the server when I sign in to
+Windows** (a per-user startup entry, no administrator rights). Connected to a server on another PC, the tab says so:
+these controls only work on the server PC.
+
+## Service host (`Nexus.ServiceHost`)
+
+Keeps the server running: starts Java with the server jar, checks `/api/v1/system/health` every 5 s, restarts it after
+a crash or 30 s without an answer (back-off 2 s → 60 s, reset after 5 minutes up), and stops it gracefully
+(`POST /api/v1/admin/system/shutdown`). Java and every FFmpeg it starts run inside a Windows Job Object, so nothing is
+left running if the host itself is ended. If a server already answers on the port it is only watched. Log:
+`<data folder>\logs\servicehost.log`.
+
+It finds the server files itself: installed layout `server\nexus-backend.jar` + `server\jre` next to the exe, or the
+repository's `backend\build\libs\nexus-backend.jar` (data in `backend\data`). `NEXUS_JAVA`, `NEXUS_JAR`,
+`NEXUS_DATA_DIR` and `NEXUS_PORT` override this.
+
+```powershell
+desktop\src\Nexus.ServiceHost\bin\Debug\net10.0-windows\Nexus.ServiceHost.exe            # run now (the app's Start server does this)
+desktop\src\Nexus.ServiceHost\bin\Debug\net10.0-windows\Nexus.ServiceHost.exe install    # as a Windows service, from an administrator terminal
+desktop\src\Nexus.ServiceHost\bin\Debug\net10.0-windows\Nexus.ServiceHost.exe uninstall
+```
+
+As a Windows service it runs as Local System and starts with Windows before anyone signs in. Local System cannot see
+mapped network drives (use `\server\share` paths for network folders).
+
 ## Not built yet
 
-The Windows service host and the server dashboard (roadmap 4.1, 4.2), and an installer.
+An installer (MSI with a bundled Java runtime, FFmpeg and firewall rules) and a settings page (transcoding limits,
+metadata providers).

@@ -94,6 +94,33 @@ public sealed partial class Shell : ObservableObject
         }
     }
 
+    /// <summary>The connect screen offers to start the server when it is set to this PC and the server files are here.</summary>
+    public bool CanStartLocalServer =>
+        AppSettings.NormalizeServerUrl(ServerInput) is { IsLoopback: true } && ServerControl.CanStart;
+
+    partial void OnServerInputChanged(string value) => OnPropertyChanged(nameof(CanStartLocalServer));
+
+    [RelayCommand]
+    private async Task StartLocalServerAsync()
+    {
+        var problem = ServerControl.Start();
+        if (problem is not null)
+        {
+            ConnectError = problem;
+            return;
+        }
+        IsConnecting = true;
+        ConnectError = null;
+        var uri = AppSettings.NormalizeServerUrl(ServerInput)!;
+        using var probe = new NexusClient(uri);
+        for (var i = 0; i < 60 && !await probe.IsHealthyAsync(); i++)
+        {
+            await Task.Delay(2000);
+        }
+        IsConnecting = false;
+        await ConnectAsync();
+    }
+
     [RelayCommand]
     private void ChangeServer()
     {
@@ -113,6 +140,7 @@ public sealed partial class Shell : ObservableObject
             "shows" => new BrowseViewModel(this, key, "TV Shows", "SHOW", "TV"),
             "anime" => new BrowseViewModel(this, key, "Anime", null, "ANIME"),
             "libraries" => new LibrariesViewModel(this, startAdding: false),
+            "server" => new DashboardViewModel(this),
             _ => new HomeViewModel(this),
         };
         if (key != "search") SearchText = "";
@@ -136,7 +164,7 @@ public sealed partial class Shell : ObservableObject
     /// <summary>Called when the player closes: refresh the current page (progress, continue watching).</summary>
     public void Returned()
     {
-        if (Current is not null && Current is not LibrariesViewModel) _ = Current.RefreshAsync();
+        if (Current is not null and not LibrariesViewModel and not DashboardViewModel) _ = Current.RefreshAsync();
     }
 
     private void Show(PageViewModel page)
@@ -159,10 +187,12 @@ public sealed partial class Shell : ObservableObject
     private void Activate(PageViewModel page, bool refresh)
     {
         if (Current is LibrariesViewModel oldLibraries) oldLibraries.Stop();
+        if (Current is DashboardViewModel oldDashboard) oldDashboard.Stop();
         Current = page;
         NavKey = page.NavKey;
         CanGoBack = _back.Count > 0;
         if (page is LibrariesViewModel libraries) libraries.Start();
+        if (page is DashboardViewModel dashboard) dashboard.Start();
         if (refresh || _libraryChanged)
         {
             _libraryChanged = false;

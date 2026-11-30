@@ -9,9 +9,9 @@ Checked on 2026-11-30 on this machine:
 | Tool | Needed for | Status |
 |---|---|---|
 | JDK 21+ | backend | ✅ JDK 21 bundled with Android Studio (`C:\Program Files\Android\Android Studio\jbr`) is used for builds |
-| Node.js 24 LTS + npm | web | ❌ not installed (needed in Phase 3) |
+| Node.js 24 LTS + npm | web | ✅ installed |
 | FFmpeg + FFprobe 7.x or newer (gyan.dev full build) | backend scanning/streaming, test fixtures | ✅ FFmpeg 9.1 installed via winget (`Gyan.FFmpeg`) |
-| .NET 10 SDK | desktop | ❌ only .NET 8/9 *runtimes* present, no SDK |
+| .NET 10 SDK | desktop | ✅ .NET SDK 10.0.404 |
 | Git | everything | ✅ installed (workspace is not a git repo yet) |
 | Android Studio + JDK 21, Xcode (on a Mac) | mobile | Phase 5 |
 
@@ -31,9 +31,9 @@ Gradle is not needed globally (wrapper). SQLite is embedded (JDBC driver).
 | 2.4 🟡 | **Probe** — done except keyframe index (needed for 2.8) | FFprobe integration, streams, sidecar subs, keyframe index | Every fixture's codecs/tracks/duration match expected values |
 | 2.5 🟡 | **Identification & metadata** — filename parser, linking and library-based categories done; TMDB/TVmaze/NFO, artwork and correction APIs open | Filename parser (table-driven tests), TMDB + TVmaze + local NFO providers, image cache, categorization, manual correction APIs | Parser suite passes; with a TMDB key, fixture names match correct ids; offline run leaves items `PENDING` and enriches later |
 | 2.6 🟡 | **Catalog & search** — done (plus frame-grab thumbnails) except filters by genre/year/resolution and the 30k-item benchmark | Browse/filter/sort with keyset pagination, details, seasons/episodes, home rows, FTS5 search | Queries < 50 ms on a 30k-item generated catalog |
-| 2.7 | **Direct Play + progress** | Decision engine, sessions, signed URLs, Range streaming, heartbeats, resume, played, next-up, history, cross-device SSE | VLC/browser plays + seeks fixtures via `/stream/.../file`; decision engine table tests cover every client profile |
-| 2.8 | **HLS: Direct Stream + Transcode** | Playlist generation, on-demand segments, seek-restart, audio/sub switching, WebVTT subs, burn-in, hardware-accel detection, limits, janitor | hls.js plays MKV/HEVC/AC3 fixtures in Chrome with accurate seeking; concurrent-limit returns `409`; no orphan FFmpeg after kill |
-| 2.9 | **System** | Settings API, dashboard stats (OSHI), logs API, mDNS + UDP discovery, backup endpoint | Phone discovery app (`dns-sd`/NSD browser) sees the server; dashboard numbers match Task Manager |
+| 2.7 ✅ | **Direct Play + progress** | Decision engine, sessions, signed URLs, Range streaming, heartbeats, resume, played, next-up, history, cross-device SSE | VLC/browser plays + seeks fixtures via `/stream/.../file`; decision engine table tests cover every client profile |
+| 2.8 🟡 | **HLS: Direct Stream + Transcode** — done except hardware-accelerated encoding (software x264 is used) | Playlist generation, on-demand segments, seek-restart, audio/sub switching, WebVTT subs, burn-in, hardware-accel detection, limits, janitor | hls.js plays MKV/HEVC/AC3 fixtures in Chrome with accurate seeking; concurrent-limit returns `409`; no orphan FFmpeg after kill |
+| 2.9 🟡 | **System** — dashboard snapshot (`/admin/dashboard`: addresses, uptime, CPU/RAM/disk, active streams) and graceful shutdown done; settings API, logs API, mDNS/UDP discovery (clients scan the subnet instead) and backup open | Settings API, dashboard stats (OSHI), logs API, mDNS + UDP discovery, backup endpoint | Phone discovery app (`dns-sd`/NSD browser) sees the server; dashboard numbers match Task Manager |
 
 ## Phase 3 — Web (React)
 
@@ -42,17 +42,17 @@ Status (2026-11-30): 3.1–3.3 working against the real backend (verified in a b
 3.1 🟡 App shell (no login, setup or profile pages), typed API client generated from `shared/api/openapi.json` — done; SSE invalidation waits for the server's SSE hub (2.9), scan progress is polled meanwhile.
 3.2 🟡 Home (hero + carousels), Movies/TV/Anime catalogs, sorting, infinite scroll, lazy thumbnails — done; genre/year/resolution filters wait for 2.5/2.6.
 3.3 ✅ Details pages (movie technical details, show with season picker and episode list), instant search.
-3.4 Player: hls.js/native, custom Netflix-style controls, keyboard shortcuts, audio/subtitle/quality menus, resume prompt, up-next/autoplay, stats overlay. *(Needs streaming, 2.7/2.8; the Play button is shown disabled until then.)*
+3.4 ✅ Player: hls.js/native, custom Netflix-style controls, keyboard shortcuts, audio/subtitle/quality menus, resume prompt, up-next/autoplay, stats overlay.
 3.5 🟡 Admin screens: libraries (/libraries, folder picker) done; user management removed with accounts; match fixing waits for 2.5.
 **Exit:** every screen works against the real backend on the fixture library and a real personal library sample.
 
-## Phase 4 — Desktop (WPF, .NET 10) 🟡
+## Phase 4 — Desktop (WPF, .NET 10) 🟡 (nearly complete)
 
-Built: `desktop/` (Nexus.Desktop WPF app, Nexus.Desktop.Core client library, 11 tests). Native browsing UI, Libraries + folder picker, LibVLCSharp player (direct play, audio/subtitle tracks, resume, next episode). Not built yet: 4.1 service host and 4.2 dashboard.
+Built: `desktop/` (Nexus.Desktop WPF app, Nexus.ServiceHost, Nexus.Desktop.Core client library, 17 tests). Native browsing UI, Libraries + folder picker, LibVLCSharp player (direct play, audio/subtitle tracks, resume, next episode), Server dashboard, service host. Not built yet: settings page and log viewer (4.3).
 
-4.1 `Nexus.ServiceHost` (Windows service, JVM supervision, Job Object, restart back-off).
-4.2 Dashboard (status, IPs, sessions, CPU/RAM/disk/network, transcodes, scan progress) via SSE.
-4.3 Libraries & folder picker, scan controls, settings (streaming, transcoding, metadata providers), log viewer, start-with-Windows.
+4.1 ✅ `Nexus.ServiceHost` (Windows service, JVM supervision, Job Object, restart back-off).
+4.2 ✅ Dashboard (status, IPs, sessions, CPU/RAM/disk, transcodes, recent scans), polled every 2 s; network throughput not shown.
+4.3 🟡 Libraries & folder picker, scan controls and start-with-Windows done; settings (streaming, transcoding, metadata providers) and log viewer open.
 4.4 Viewer ✅: native WPF browsing + LibVLCSharp player (replaces the WebView2 plan, see 01-architecture §6).
 
 ## Phase 5 — Mobile (KMP + Compose Multiplatform) 🟡

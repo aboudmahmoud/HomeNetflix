@@ -2,6 +2,7 @@ package app.nexus.playback.web;
 
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import app.nexus.common.web.ClientAddress;
 import app.nexus.identity.Viewer;
 import app.nexus.playback.internal.DecisionEngine.DeviceProfile;
 import app.nexus.playback.internal.PlaybackService;
@@ -70,9 +72,36 @@ class PlaybackController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Start playback: returns the decision, the stream URL, tracks, qualities and the next episode")
-    SessionView start(Viewer principal, @Valid @RequestBody StartRequest body) {
-        return playback.start(principal, body.mediaItemId(), body.mediaFileId(), body.startPositionMs(),
+    SessionView start(Viewer principal, @Valid @RequestBody StartRequest body, HttpServletRequest request) {
+        SessionView view = playback.start(principal, body.mediaItemId(), body.mediaFileId(), body.startPositionMs(),
                 body.audioStreamIndex(), body.maxBitrate(), body.deviceProfile().toProfile());
+        playback.describeClient(view.sessionId(), clientLabel(request));
+        return view;
+    }
+
+    /** "Windows app · 192.168.1.20": the app guessed from the User-Agent, plus the peer address. */
+    static String clientLabel(HttpServletRequest request) {
+        String ua = request.getHeader("User-Agent");
+        String app;
+        if (ua == null) {
+            app = "Unknown device";
+        } else if (ua.startsWith("NexusDesktop")) {
+            app = "Windows app";
+        } else if (ua.startsWith("NexusAndroid")) {
+            app = "Android app";
+        } else if (ua.contains("Edg/")) {
+            app = "Edge";
+        } else if (ua.contains("Firefox/")) {
+            app = "Firefox";
+        } else if (ua.contains("Chrome/")) {
+            app = ua.contains("Android") ? "Chrome on Android" : "Chrome";
+        } else if (ua.contains("Safari/")) {
+            app = ua.contains("iPhone") || ua.contains("iPad") ? "Safari on iOS" : "Safari";
+        } else {
+            app = "Browser";
+        }
+        String address = ClientAddress.of(request);
+        return ClientAddress.isLoopback(address) ? app + " · this PC" : app + " · " + address;
     }
 
     @PatchMapping("/{id}")

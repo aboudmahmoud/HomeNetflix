@@ -31,6 +31,8 @@
   <conv:UrlToImageConverter x:Key="UrlToImage" />
   <conv:InverseBoolConverter x:Key="InverseBool" />
   <conv:NotNullConverter x:Key="NotNull" />
+  <conv:AllTrueToVisibilityConverter x:Key="AllTrueToVisible" />
+  <conv:ZeroToVisibilityConverter x:Key="ZeroToVisible" />
   <conv:UrlToImageConverter x:Key="UrlToBackdrop" DecodeWidth="1600" />
 
   <!-- No FontFamily here: an implicit TextBlock style also hits text inside buttons and would replace the icon

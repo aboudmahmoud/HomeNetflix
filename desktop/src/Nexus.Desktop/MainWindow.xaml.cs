@@ -30,9 +30,10 @@ public partial class MainWindow : Window
             "shows" => NavShows,
             "anime" => NavAnime,
             "libraries" => NavLibraries,
+            "server" => NavServer,
             _ => null,
         };
-        foreach (var nav in new[] { NavHome, NavMovies, NavShows, NavAnime, NavLibraries })
+        foreach (var nav in new[] { NavHome, NavMovies, NavShows, NavAnime, NavLibraries, NavServer })
         {
             nav.IsChecked = ReferenceEquals(nav, active);
         }

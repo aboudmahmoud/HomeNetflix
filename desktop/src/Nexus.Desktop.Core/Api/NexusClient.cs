@@ -24,6 +24,8 @@ public sealed class NexusClient : IDisposable
         _http.BaseAddress = baseAddress;
         _http.Timeout = TimeSpan.FromSeconds(30);
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        // The server dashboard labels streams by app ("Windows app · 192.168.1.20").
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("NexusDesktop/" + (typeof(NexusClient).Assembly.GetName().Version?.ToString(3) ?? "0"));
     }
 
     public Uri BaseAddress { get; }
@@ -87,6 +89,31 @@ public sealed class NexusClient : IDisposable
 
     public Task<BrowseResponse> BrowseFolderAsync(string path, CancellationToken ct = default) =>
         GetAsync<BrowseResponse>("api/v1/admin/filesystem/browse" + Query(("path", path)), ct);
+
+    // ------------------------------------------------------------ server dashboard (server PC only)
+
+    public Task<DashboardResponse> DashboardAsync(CancellationToken ct = default) =>
+        GetAsync<DashboardResponse>("api/v1/admin/dashboard", ct);
+
+    /// <summary>
+    /// Asks the server to stop gracefully. With <paramref name="restart"/> the service host starts it again; without it
+    /// the service host stops too. A server not run by the service host just stops.
+    /// </summary>
+    public Task ShutdownServerAsync(bool restart, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, "api/v1/admin/system/shutdown?restart=" + (restart ? "true" : "false"), null, ct);
+
+    public async Task<bool> IsHealthyAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await _http.GetAsync("api/v1/system/health", ct).ConfigureAwait(false);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
 
     // ------------------------------------------------------------ playback
 

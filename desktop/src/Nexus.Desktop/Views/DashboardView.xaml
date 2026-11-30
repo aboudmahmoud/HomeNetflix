@@ -1,0 +1,275 @@
+<UserControl x:Class="Nexus.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <!-- Label, value and a thin bar. DataContext: MeterViewModel. -->
+    <DataTemplate x:Key="Meter">
+      <StackPanel Margin="0,0,0,14">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Style="{StaticResource MutedText}" FontSize="12" />
+          <TextBlock Text="{Binding Label}" FontSize="13" />
+        </DockPanel>
+        <Grid Height="6" Margin="0,6,0,0" x:Name="Track">
+          <Border Background="{StaticResource Surface2}" CornerRadius="3" />
+          <Border HorizontalAlignment="Left" CornerRadius="3" Background="{StaticResource Accent}">
+            <Border.Width>
+              <MultiBinding Converter="{StaticResource FractionToWidth}">
+                <Binding Path="Fraction" />
+                <Binding Path="ActualWidth" ElementName="Track" />
+              </MultiBinding>
+            </Border.Width>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </DataTemplate>
+
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource Surface}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="20" />
+      <Setter Property="Margin" Value="0,0,14,14" />
+    </Style>
+
+    <Style x:Key="CardTitle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,14" />
+    </Style>
+  </UserControl.Resources>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="48,28,34,60">
+      <TextBlock Text="Server" Style="{StaticResource Heading}" />
+
+      <!-- ============================================================ status -->
+      <Border Style="{StaticResource Card}" Margin="0,20,14,14">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button Style="{StaticResource PrimaryButton}" Content="Start server" Command="{Binding StartServerCommand}">
+              <Button.Visibility>
+                <MultiBinding Converter="{StaticResource AllTrueToVisible}">
+                  <Binding Path="IsRunning" Converter="{StaticResource InverseBool}" />
+                  <Binding Path="CanStartServer" />
+                  <Binding Path="IsStarting" Converter="{StaticResource InverseBool}" />
+                </MultiBinding>
+              </Button.Visibility>
+            </Button>
+            <StackPanel Orientation="Horizontal">
+              <StackPanel.Visibility>
+                <MultiBinding Converter="{StaticResource AllTrueToVisible}">
+                  <Binding Path="IsRunning" />
+                  <Binding Path="IsRemote" Converter="{StaticResource InverseBool}" />
+                </MultiBinding>
+              </StackPanel.Visibility>
+              <Button Style="{StaticResource SecondaryButton}" Content="Restart" Margin="0,0,8,0"
+                      Command="{Binding RestartServerCommand}" />
+              <Button Style="{StaticResource SecondaryButton}" Content="Stop" Command="{Binding StopServerCommand}" />
+            </StackPanel>
+          </StackPanel>
+          <Ellipse Width="12" Height="12" Margin="0,0,14,0" VerticalAlignment="Center">
+            <Ellipse.Style>
+              <Style TargetType="Ellipse">
+                <Setter Property="Fill" Value="#6B6B78" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                    <Setter Property="Fill" Value="#10B981" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding IsStarting}" Value="True">
+                    <Setter Property="Fill" Value="#F59E0B" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Ellipse.Style>
+          </Ellipse>
+          <StackPanel>
+            <TextBlock Text="{Binding ServerName, TargetNullValue=Nexus server}" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock Style="{StaticResource MutedText}" Margin="0,3,0,0">
+              <Run Text="{Binding StatusText, Mode=OneWay}" />
+              <Run Text="{Binding Version, Mode=OneWay, StringFormat=' · {0}'}" />
+            </TextBlock>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <TextBlock Text="{Binding ActionMessage}" Foreground="#FF6B6B" TextWrapping="Wrap" Margin="0,0,14,14"
+                 Visibility="{Binding ActionMessage, Converter={StaticResource NullToCollapsed}}" />
+
+      <Border Style="{StaticResource Card}" Visibility="{Binding IsRemote, Converter={StaticResource BoolToVisible}}">
+        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" FontSize="14"
+                   Text="This app is connected to a server on another PC. The server's dashboard, libraries and start/stop controls are available in the Nexus app on that PC." />
+      </Border>
+
+      <Border Style="{StaticResource Card}">
+        <Border.Visibility>
+          <MultiBinding Converter="{StaticResource AllTrueToVisible}">
+            <Binding Path="IsRunning" Converter="{StaticResource InverseBool}" />
+            <Binding Path="CanStartServer" Converter="{StaticResource InverseBool}" />
+          </MultiBinding>
+        </Border.Visibility>
+        <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" FontSize="14"
+                   Text="The server is not running, and its files were not found on this PC (nexus-backend.jar and Java 21). Build the backend, or start the server the way it was installed." />
+      </Border>
+
+      <!-- ============================================================ details (server running here) -->
+      <Grid>
+        <Grid.Visibility>
+          <MultiBinding Converter="{StaticResource AllTrueToVisible}">
+            <Binding Path="IsRunning" />
+            <Binding Path="IsRemote" Converter="{StaticResource InverseBool}" />
+          </MultiBinding>
+        </Grid.Visibility>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0">
+          <!-- Who is watching -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="{Binding StreamsTitle}" Style="{StaticResource CardTitle}" />
+              <TextBlock Text="Nobody is watching right now." Style="{StaticResource MutedText}"
+                         Visibility="{Binding Streams.Count, Converter={StaticResource ZeroToVisible}}" />
+              <ItemsControl ItemsSource="{Binding Streams}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Margin="0,0,0,16">
+                      <DockPanel>
+                        <Border DockPanel.Dock="Right" CornerRadius="4" Padding="7,2" VerticalAlignment="Center">
+                          <Border.Style>
+                            <Style TargetType="Border">
+                              <Setter Property="Background" Value="#1F10B981" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Converting}" Value="True">
+                                  <Setter Property="Background" Value="#33F59E0B" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <TextBlock Text="{Binding Method}" FontSize="11" />
+                        </Border>
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                      <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,3,0,0">
+                        <Run Text="{Binding Client, Mode=OneWay}" />
+                        <Run Text=" · " />
+                        <Run Text="{Binding Position, Mode=OneWay}" />
+                        <Run>
+                          <Run.Style>
+                            <Style TargetType="Run">
+                              <Setter Property="Text" Value="" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Paused}" Value="True">
+                                  <Setter Property="Text" Value=" · paused" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Run.Style>
+                        </Run>
+                      </TextBlock>
+                      <Grid Height="3" Margin="0,7,0,0" x:Name="Track">
+                        <Border Background="{StaticResource Surface2}" />
+                        <Border HorizontalAlignment="Left" Background="{StaticResource Accent}">
+                          <Border.Width>
+                            <MultiBinding Converter="{StaticResource FractionToWidth}">
+                              <Binding Path="Fraction" />
+                              <Binding Path="ActualWidth" ElementName="Track" />
+                            </MultiBinding>
+                          </Border.Width>
+                        </Border>
+                      </Grid>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Connect from other devices -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Watch on other devices" Style="{StaticResource CardTitle}" />
+              <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,10"
+                         Text="Phones find this server on the Wi-Fi by themselves. In a browser, or if a device asks, use one of these addresses:" />
+              <TextBlock Text="No network connection found." Style="{StaticResource MutedText}"
+                         Visibility="{Binding Addresses.Count, Converter={StaticResource ZeroToVisible}}" />
+              <ItemsControl ItemsSource="{Binding Addresses}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,2">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Copy" FontSize="12"
+                              Command="{Binding DataContext.CopyAddressCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                              CommandParameter="{Binding}" />
+                      <TextBlock Text="{Binding}" FontFamily="Cascadia Mono, Consolas" FontSize="14" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" FontSize="12" Margin="0,10,0,0"
+                         Text="If other devices cannot connect, allow Nexus (Java) through Windows Firewall on private networks." />
+            </StackPanel>
+          </Border>
+
+          <!-- Recent scans -->
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Recent scans" Style="{StaticResource CardTitle}" />
+              <TextBlock Text="No scans yet. Add your folders under Libraries." Style="{StaticResource MutedText}"
+                         Visibility="{Binding Scans.Count, Converter={StaticResource ZeroToVisible}}" />
+              <ItemsControl ItemsSource="{Binding Scans}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,8">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding When}" Style="{StaticResource MutedText}" FontSize="12" />
+                      <StackPanel>
+                        <TextBlock Text="{Binding Library}" FontSize="13" />
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" FontSize="12" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Column="1">
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="This PC" Style="{StaticResource CardTitle}" />
+              <ItemsControl ItemsSource="{Binding Meters}" ItemTemplate="{StaticResource Meter}" Focusable="False" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Drives" Style="{StaticResource CardTitle}" />
+              <ItemsControl ItemsSource="{Binding Disks}" ItemTemplate="{StaticResource Meter}" Focusable="False" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="Settings" Style="{StaticResource CardTitle}" />
+              <CheckBox IsChecked="{Binding StartsWithWindows}" IsEnabled="{Binding CanStartWithWindows}"
+                        Foreground="{StaticResource Ink}" FontSize="13">
+                <TextBlock Text="Start the server when I sign in to Windows" />
+              </CheckBox>
+              <TextBlock Style="{StaticResource MutedText}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0">
+                <Run Text="Data folder:" />
+                <Run Text="{Binding DataDir, Mode=OneWay}" FontFamily="Cascadia Mono, Consolas" />
+              </TextBlock>
+              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button Style="{StaticResource LinkButton}" Content="Open data folder" Margin="0,0,16,0"
+                        Command="{Binding OpenDataFolderCommand}" />
+                <Button Style="{StaticResource LinkButton}" Content="Open logs" Command="{Binding OpenLogsCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

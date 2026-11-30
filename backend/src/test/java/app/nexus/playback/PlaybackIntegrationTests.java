@@ -98,6 +98,29 @@ class PlaybackIntegrationTests extends IntegrationTestSupport {
     }
 
     @Test
+    void dashboardListsActiveStreamsWithTheirDevice() {
+        JsonNode session = start(movie("Fixture Feature"), CHROME);
+        JsonNode dashboard = http.get("/api/v1/admin/dashboard").body();
+
+        JsonNode stream = null;
+        for (JsonNode s : dashboard.get("streams")) {
+            if (s.get("sessionId").asString().equals(id(session))) {
+                stream = s;
+            }
+        }
+        assertThat(stream).as(dashboard.toString()).isNotNull();
+        assertThat(stream.get("title").asString()).isEqualTo("Fixture Feature");
+        assertThat(stream.get("method").asString()).isEqualTo("DIRECT_PLAY");
+        assertThat(stream.get("transcoding").asBoolean()).isFalse();
+        assertThat(stream.get("client").asString()).endsWith("· this PC");
+        assertThat(dashboard.get("server").get("port").asInt()).isPositive();
+        assertThat(dashboard.get("disks").size()).isPositive();
+
+        stop(session, 0);
+        assertThat(http.get("/api/v1/admin/dashboard").body().get("streams").toString()).doesNotContain(id(session));
+    }
+
+    @Test
     void mkvWithUnsupportedAudioIsRemuxedToHls() {
         JsonNode session = start(movie("The Fixture Returns"), HEVC_BROWSER);
         assertThat(session.get("method").asString()).isEqualTo("DIRECT_STREAM");

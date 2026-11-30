@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -114,6 +115,8 @@ class NexusApi(val baseUrl: String, engine: HttpClient = defaultHttpClient()) {
         fun defaultHttpClient(timeoutMs: Long = 20_000): HttpClient = HttpClient {
             expectSuccess = false
             install(ContentNegotiation) { json(json) }
+            // The server dashboard labels streams by app ("Android app · 192.168.1.30").
+            install(UserAgent) { agent = "NexusAndroid/0.1" }
             install(HttpTimeout) {
                 requestTimeoutMillis = timeoutMs
                 connectTimeoutMillis = minOf(timeoutMs, 5_000)

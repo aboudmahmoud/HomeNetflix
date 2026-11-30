@@ -12,6 +12,7 @@
     <DataTemplate DataType="{x:Type vm:SearchViewModel}"><views:SearchView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:TitleViewModel}"><views:TitleView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:LibrariesViewModel}"><views:LibrariesView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><views:DashboardView /></DataTemplate>
   </Window.Resources>
 
   <Grid>
@@ -44,6 +45,10 @@
                          Command="{Binding NavigateCommand}" CommandParameter="anime" />
           </StackPanel>
 
+          <RadioButton DockPanel.Dock="Right" Style="{StaticResource NavButton}" GroupName="nav" x:Name="NavServer"
+                       Command="{Binding NavigateCommand}" CommandParameter="server" Margin="8,0,0,0"
+                       BorderBrush="#33FFFFFF" BorderThickness="1" Content="Server" VerticalAlignment="Center"
+                       ToolTip="Server status, who is watching, start/stop" />
           <RadioButton DockPanel.Dock="Right" Style="{StaticResource NavButton}" GroupName="nav" x:Name="NavLibraries"
                        Command="{Binding NavigateCommand}" CommandParameter="libraries" Margin="12,0,0,0"
                        BorderBrush="#33FFFFFF" BorderThickness="1" Content="Libraries" VerticalAlignment="Center" />
@@ -84,6 +89,12 @@
           <Button Style="{StaticResource PrimaryButton}" Content="Connect" Margin="0,18,0,0" HorizontalAlignment="Left"
                   Command="{Binding ConnectCommand}" IsDefault="True"
                   IsEnabled="{Binding IsConnecting, Converter={StaticResource InverseBool}}" />
+          <Button Style="{StaticResource LinkButton}" Content="Start the server on this PC" Margin="0,14,0,0" HorizontalAlignment="Left"
+                  Command="{Binding StartLocalServerCommand}"
+                  Visibility="{Binding CanStartLocalServer, Converter={StaticResource BoolToVisible}}"
+                  IsEnabled="{Binding IsConnecting, Converter={StaticResource InverseBool}}" />
+          <TextBlock Text="Connecting…" Style="{StaticResource MutedText}" Margin="0,10,0,0"
+                     Visibility="{Binding IsConnecting, Converter={StaticResource BoolToVisible}}" />
         </StackPanel>
       </Border>
     </Grid>

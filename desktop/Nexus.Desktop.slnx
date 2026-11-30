@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Nexus.Desktop.Core/Nexus.Desktop.Core.csproj" />
     <Project Path="src/Nexus.Desktop/Nexus.Desktop.csproj" />
+    <Project Path="src/Nexus.ServiceHost/Nexus.ServiceHost.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Nexus.Desktop.Core.Tests/Nexus.Desktop.Core.Tests.csproj" />
