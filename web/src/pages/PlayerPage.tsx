@@ -52,7 +52,10 @@ export function PlayerPage() {
   const [volume, setVolume] = useState(() => Number(localStorageGet("nexus.volume") ?? 1));
   const [muted, setMuted] = useState(false);
   const [controls, setControls] = useState(true);
-  const [panel, setPanel] = useState<null | "tracks" | "quality" | "info">(null);
+  const [panel, setPanel] = useState<null | "tracks" | "quality" | "speed" | "info">(null);
+  // Playback speed; kept when the next episode starts (same player).
+  const [speed, setSpeed] = useState(1);
+  const speedRef = useRef(1);
   const [subtitleId, setSubtitleId] = useState<number | null>(null);
   const [cues, setCues] = useState<Cue[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
@@ -93,6 +96,9 @@ export function PlayerPage() {
         video.addEventListener("loadedmetadata", () => (video.currentTime = s.startPositionMs / 1000), { once: true });
       }
     }
+    // A new source resets the rate; keep the chosen speed.
+    video.defaultPlaybackRate = speedRef.current;
+    video.playbackRate = speedRef.current;
     video.play().catch(() => setPlaying(false));
   }, []);
 
@@ -321,7 +327,15 @@ export function PlayerPage() {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  // Keyboard: space/k play, ←/→ 10 s, ↑/↓ volume, f fullscreen, m mute, i stream info, Esc closes panels.
+  useEffect(() => {
+    speedRef.current = speed;
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultPlaybackRate = speed;
+    video.playbackRate = speed;
+  }, [speed]);
+
+  // Keyboard: space/k play, ←/→ 10 s, ↑/↓ volume, f fullscreen, m mute, i stream info, < / > speed, Esc closes panels.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT" && (e.target as HTMLInputElement).type !== "range") return;
@@ -355,6 +369,12 @@ export function PlayerPage() {
           break;
         case "i":
           setPanel((p) => (p === "info" ? null : "info"));
+          break;
+        case ">":
+          setSpeed((s) => SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(s) + 1)] ?? s);
+          break;
+        case "<":
+          setSpeed((s) => SPEEDS[Math.max(0, SPEEDS.indexOf(s) - 1)] ?? s);
           break;
         case "Escape":
           setPanel(null);
@@ -490,6 +510,7 @@ export function PlayerPage() {
               <button onClick={goNext} className="rounded bg-white px-4 py-1.5 text-sm font-semibold text-black">Next episode ›</button>
             )}
             <button onClick={() => setPanel(panel === "tracks" ? null : "tracks")} className="hover:text-white/80" aria-label="Audio and subtitles">💬 Audio & Subtitles</button>
+            <button onClick={() => setPanel(panel === "speed" ? null : "speed")} className={`hover:text-white/80 ${speed !== 1 ? "font-semibold text-accent" : ""}`} aria-label="Playback speed">⏩ {speed === 1 ? "Speed" : speedLabel(speed)}</button>
             <button onClick={() => setPanel(panel === "quality" ? null : "quality")} className="hover:text-white/80" aria-label="Quality">⚙ Quality</button>
             {session?.nextEpisode && <button onClick={goNext} className="hover:text-white/80" aria-label="Next episode">⏭</button>}
             <button onClick={toggleFullscreen} className="text-xl hover:scale-110" aria-label="Fullscreen">{fullscreen ? "🗗" : "⛶"}</button>
@@ -537,6 +558,17 @@ export function PlayerPage() {
           <p className="mt-3 text-xs text-muted">Lower quality makes the server convert the video, which uses more of its processor.</p>
         </Panel>
       )}
+      {panel === "speed" && (
+        <Panel onClose={() => setPanel(null)}>
+          <h3 className="mb-3 text-lg font-semibold">Playback speed</h3>
+          {SPEEDS.map((s) => (
+            <Choice key={s} selected={speed === s} onClick={() => setSpeed(s)}>
+              {s === 1 ? "1x (Normal)" : speedLabel(s)}
+            </Choice>
+          ))}
+          <p className="mt-3 text-xs text-muted">Keyboard: &lt; slower, &gt; faster.</p>
+        </Panel>
+      )}
       {session && panel === "info" && (
         <Panel onClose={() => setPanel(null)}>
           <h3 className="mb-3 text-lg font-semibold">Stream info</h3>
@@ -551,6 +583,12 @@ export function PlayerPage() {
       )}
     </div>
   );
+}
+
+const SPEEDS = [1, 1.25, 1.5, 2];
+
+function speedLabel(s: number): string {
+  return `${s}x`;
 }
 
 function Panel({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {

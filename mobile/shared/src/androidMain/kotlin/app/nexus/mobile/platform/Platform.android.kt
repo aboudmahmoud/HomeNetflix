@@ -16,6 +16,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,7 +29,11 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = BackHandl
 /**
  * Media3 ExoPlayer in a [PlayerView]. The view's own controls give play/pause, seeking and the settings menu with
  * audio-track and subtitle selection (embedded tracks plus the server-converted subtitle files).
+ * The settings menu also has Playback speed (up to 2x); the chosen speed carries over to the next episode.
  */
+/** The speed picked in the player's settings menu, reused by the next player (next episode) in this app session. */
+private var lastPlaybackSpeed = 1f
+
 @OptIn(UnstableApi::class)
 @Composable
 actual fun VideoPlayer(
@@ -41,7 +46,12 @@ actual fun VideoPlayer(
 ) {
     val context = LocalContext.current
     val currentEvents by rememberUpdatedState(events)
-    val player = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
+    val player = remember {
+        ExoPlayer.Builder(context).build().apply {
+            playWhenReady = true
+            setPlaybackSpeed(lastPlaybackSpeed)
+        }
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -51,6 +61,10 @@ actual fun VideoPlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 currentEvents.onError("This video could not be played (${error.errorCodeName}).")
+            }
+
+            override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+                lastPlaybackSpeed = playbackParameters.speed
             }
         }
         player.addListener(listener)

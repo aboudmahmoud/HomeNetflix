@@ -35,7 +35,8 @@ the choice is saved in `%APPDATA%\Nexus\desktop.json`.
   original file is played directly (MKV, HEVC, 10-bit H.264, DTS/TrueHD, PGS subtitles). Audio and subtitle
   tracks are switched in the player; subtitle files next to the video are added automatically. Position is sent
   every 10 s and on close (resume, Continue Watching), with a next-episode countdown at the end.
-- Keys: Space/K play-pause, ←/→ 10 s, ↑/↓ volume, M mute, F/F11 full screen, N next episode, Esc back.
+- Keys: Space/K play-pause, ←/→ 10 s, ↑/↓ volume, M mute, F/F11 full screen, N next episode, < / > speed
+  (1x, 1.25x, 1.5x, 2x, also in the speed button), Esc back.
   In the main window: Ctrl+F search, Alt+← back.
 
 ## Server dashboard (Server tab)

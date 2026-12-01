@@ -95,6 +95,8 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
               <Button x:Name="NextButton" Style="{StaticResource PlayerIcon}" Content="&#xE893;" Click="PlayNext_Click"
                       ToolTip="Next episode (N)" Visibility="Collapsed" />
+              <Button x:Name="SpeedButton" Style="{StaticResource PlayerIcon}" Content="1x" FontFamily="{StaticResource UiFont}"
+                      FontSize="16" FontWeight="SemiBold" MinWidth="52" Click="Speed_Click" ToolTip="Playback speed (&lt; slower, &gt; faster)" />
               <Button Style="{StaticResource PlayerIcon}" Content="&#xED1E;" Click="Subtitles_Click" ToolTip="Audio and subtitles" />
               <Button Style="{StaticResource PlayerIcon}" Content="&#xE946;" Click="Info_Click" ToolTip="Playback info" />
               <Button x:Name="FullscreenButton" Style="{StaticResource PlayerIcon}" Content="&#xE740;" Click="Fullscreen_Click" ToolTip="Full screen (F)" />

@@ -40,6 +40,8 @@ public partial class PlayerWindow : Window
     private bool _ended;
     private int _countdownLeft;
     private string? _menu;
+    private static readonly float[] Speeds = [1f, 1.25f, 1.5f, 2f];
+    private float _speed = 1f; // kept when the player moves on to the next episode
     private WindowState _restoreState;
 
     public PlayerWindow(Shell shell, long itemId, long? startPositionMs, long? fileId = null)
@@ -132,6 +134,7 @@ public partial class PlayerWindow : Window
         PlayPause.Content = "";
         StatusPanel.Visibility = Visibility.Collapsed;
         _player.Volume = (int)VolumeSlider.Value;
+        _player.SetRate(_speed); // a new stream starts at normal speed
         ArmHide();
     }
 
@@ -374,6 +377,23 @@ public partial class PlayerWindow : Window
 
     private void Subtitles_Click(object sender, RoutedEventArgs e) => ToggleMenu("tracks");
     private void Info_Click(object sender, RoutedEventArgs e) => ToggleMenu("info");
+    private void Speed_Click(object sender, RoutedEventArgs e) => ToggleMenu("speed");
+
+    private void SetSpeed(float speed)
+    {
+        _speed = speed;
+        _player.SetRate(speed);
+        SpeedButton.Content = SpeedLabel(speed);
+    }
+
+    private static string SpeedLabel(float speed) =>
+        speed.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "x";
+
+    private void StepSpeed(int direction)
+    {
+        var index = Math.Clamp(Array.IndexOf(Speeds, _speed) + direction, 0, Speeds.Length - 1);
+        SetSpeed(Speeds[index]);
+    }
 
     private void ToggleMenu(string menu)
     {
@@ -385,6 +405,7 @@ public partial class PlayerWindow : Window
         _menu = menu;
         MenuItems.Children.Clear();
         if (menu == "tracks") BuildTrackMenu();
+        else if (menu == "speed") BuildSpeedMenu();
         else BuildInfo();
         MenuPanel.Visibility = Visibility.Visible;
         _hideControls.Stop();
@@ -406,6 +427,16 @@ public partial class PlayerWindow : Window
         {
             var id = track.Id;
             Item(track.Name ?? $"Track {id}", _player.Spu == id, () => _player.SetSpu(id));
+        }
+    }
+
+    private void BuildSpeedMenu()
+    {
+        Header("Playback speed");
+        foreach (var speed in Speeds)
+        {
+            var s = speed;
+            Item(s == 1f ? "1x (Normal)" : SpeedLabel(s), _speed == s, () => SetSpeed(s));
         }
     }
 
@@ -527,6 +558,12 @@ public partial class PlayerWindow : Window
                 break;
             case Key.N:
                 PlayNext();
+                break;
+            case Key.OemPeriod when Keyboard.Modifiers == ModifierKeys.Shift: // ">"
+                StepSpeed(+1);
+                break;
+            case Key.OemComma when Keyboard.Modifiers == ModifierKeys.Shift: // "<"
+                StepSpeed(-1);
                 break;
             case Key.Escape:
                 if (MenuPanel.Visibility == Visibility.Visible) MenuPanel.Visibility = Visibility.Collapsed;

@@ -7,7 +7,8 @@ in your house** — in a Netflix-style app.
 - 📁 **It shows your folders the way they are.** A folder called *Naruto* with episodes and a *Naruto Movies*
   folder inside shows up exactly like that, with episodes in the right order (2 before 10).
 - 📺 **Every device.** A web page that works in any browser, a Windows app, and an Android app.
-- ▶️ **It just plays.** Resume where you stopped, next episode starts by itself, subtitles and audio tracks.
+- ▶️ **It just plays.** Resume where you stopped, next episode starts by itself, subtitles and audio tracks,
+  and **speed 1.25x / 1.5x / 2x** in every player.
 
 > **The idea in one picture**
 >
