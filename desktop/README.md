@@ -27,8 +27,8 @@ the choice is saved in `%APPDATA%\Nexus\desktop.json`.
 
 ## What it does
 
-- Home (hero, Continue Watching and category rows), Movies, TV Shows and Anime grids with sorting and infinite
-  scroll, search, title pages with seasons and episodes, mark watched.
+- Home (hero, Continue Watching and category rows); Movies, TV Shows and Anime show the library folders as they are
+  on disk (sub-folders as tiles, episodes in folder order), search, title pages with seasons and episodes, mark watched.
 - **Libraries**: add folders from this PC through the server's folder browser, scan, watch scan progress, remove
   folders or libraries (your files are never touched). The server only allows this from the server PC itself.
 - **Player** (libVLC): asks the server for a playback session with a profile that decodes nearly everything, so the
