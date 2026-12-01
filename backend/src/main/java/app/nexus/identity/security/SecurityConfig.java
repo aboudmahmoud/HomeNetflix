@@ -2,6 +2,7 @@ package app.nexus.identity.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderNotFoundException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,7 +18,7 @@ import app.nexus.system.SettingsService;
 /**
  * There is no sign-in: the API is open to anyone who can reach the server on the network. What stays in place:
  * library management ({@code /api/v1/admin/**}) is limited to the server PC by default (AdminNetworkFilter), no
- * cross-origin access is ever granted, and anything outside {@code /api/} is refused. See docs/05-security.md.
+ * cross-origin access is ever granted, and outside {@code /api/} only GET/HEAD of the web app is allowed. See docs/05-security.md.
  */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -39,6 +40,9 @@ class SecurityConfig {
                 .addFilterBefore(new AdminNetworkFilter(settings, problemWriter), AuthorizationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/**", "/error").permitAll()
+                        // The web app itself (static files and its page routes): read-only.
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/**").permitAll()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, ex) ->

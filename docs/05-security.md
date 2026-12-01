@@ -7,7 +7,7 @@ Threat model: a home LAN, possibly with guests on Wi-Fi and untrusted IoT device
 | Aspect | Detail |
 |---|---|
 | Identity | None. No users, passwords, PINs, roles, devices, access tokens, cookies or CSRF header. Every request is the household profile (`Viewer.HOUSEHOLD`). |
-| Browsing and watching | Open to any device that can reach port 8420 (`permitAll` on `/api/**` and `/error`; everything else is denied). Keep the server on a trusted LAN; the installer's firewall rules are scoped to the Private profile and local subnet. |
+| Browsing and watching | Open to any device that can reach port 8420: the server also serves the web app, so `http://<server-pc>:8420` works in any browser on the network (`permitAll` on `/api/**` and `/error`, GET/HEAD only for the web app elsewhere; other requests are denied). Keep the server on a trusted LAN; `Nexus.ServiceHost.exe install` adds a firewall rule for the port that only admits the local subnet (every profile, since Windows often files a home router as Public). |
 | Library and folder management | `/api/v1/admin/**` is rejected with `403 ADMIN_LOCALHOST_ONLY` unless the request comes from `127.0.0.1`/`::1` (`AdminNetworkFilter`, setting `security.adminLocalhostOnly`, default **on**). The server PC is the admin console; other devices can watch but cannot add folders, browse the disk or start scans. Turning the setting off allows this from other devices. |
 | Stream URLs | HMAC-signed per playback session (see §4). |
 
@@ -36,7 +36,7 @@ Players (`<video>`, hls.js segment loaders, AVPlayer) cannot reliably attach hea
 
 ## 6. Hardening checklist
 
-- Spring Security `SecurityConfig`: `permitAll` on `/api/**` and `/error`, deny everything else.
+- Spring Security `SecurityConfig`: `permitAll` on `/api/**` and `/error`, GET/HEAD for the web app (`WebAppConfig` serves the built app from the jar, with page routes falling back to index.html), deny everything else.
 - No CORS (the web app is same-origin).
 - Security headers on the web app: CSP (`default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:`), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'`.
 - Request size limits; upload endpoints (artwork) validate type by magic bytes and re-encode via FFmpeg.

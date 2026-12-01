@@ -1,5 +1,7 @@
 package app.nexus.system;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
@@ -44,8 +46,12 @@ class SystemApiIntegrationTests extends IntegrationTestSupport {
     }
 
     @Test
-    void nonApiPathsAreDeniedByDefault() {
-        assertThat(http.get("/actuator").status()).isEqualTo(403);
+    void nonApiPathsOnlyServeTheWebApp() {
+        // Outside /api only the web app's page is served (no actuator or other endpoints), and only for reading.
+        var actuator = http.get("/actuator");
+        assertThat(actuator.header("Content-Type")).startsWith("text/html");
+        assertThat(actuator.text()).contains("Nexus test page");
+        assertThat(http.request("DELETE", "/actuator").send().status()).isEqualTo(403);
     }
 
     @Test
@@ -73,5 +79,21 @@ class SystemApiIntegrationTests extends IntegrationTestSupport {
     }
 
     record TranscodeLimits(int maxConcurrent, String hardware) {
+    }
+
+    @Test
+    void webAppIsServedWithPageRoutesFallingBackToIndex() {
+        for (String path : List.of("/", "/anime", "/anime?root=2&path=Naruto", "/title/12")) {
+            var page = http.get(path);
+            assertThat(page.status()).as(path).isEqualTo(200);
+            assertThat(page.header("Content-Type")).as(path).startsWith("text/html");
+            assertThat(page.text()).as(path).contains("Nexus test page");
+        }
+        var asset = http.get("/assets/app-test.js");
+        assertThat(asset.status()).isEqualTo(200);
+        assertThat(asset.header("Cache-Control")).contains("immutable");
+        assertThat(http.get("/missing-logo.png").status()).isEqualTo(404);
+        assertThat(http.get("/api/v1/no-such-endpoint").status()).isEqualTo(404);
+        assertThat(http.post("/anime", null).status()).isEqualTo(403);
     }
 }

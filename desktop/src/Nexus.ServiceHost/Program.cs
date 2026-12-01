@@ -4,7 +4,8 @@ using Nexus.ServiceHost;
 
 // Nexus.ServiceHost: keeps the Nexus server running on this PC.
 //   Nexus.ServiceHost.exe              run in the foreground (or started by Windows as the "NexusServer" service)
-//   Nexus.ServiceHost.exe install      register and start the Windows service (run as administrator)
+//   Nexus.ServiceHost.exe install      register and start the Windows service and open the port to the local
+//                                      network in the firewall (run as administrator)
 //   Nexus.ServiceHost.exe uninstall    stop and remove the Windows service (run as administrator)
 
 const string ServiceName = "NexusServer";
@@ -41,31 +42,44 @@ return 0;
 
 internal static class ServiceCommands
 {
+    private const string FirewallRule = "Nexus Media Server";
+
     public static int Run(string command, string serviceName)
     {
         var exe = Environment.ProcessPath!;
+        var port = ServerLocator.ForThisPc().Find(AppContext.BaseDirectory, out _)?.Port ?? 8420;
+        // Phones, TVs and laptops on the home network reach the server on its port; the rule only admits devices on
+        // this PC's own subnet, and covers every network type (Windows often files a home router as "Public").
         var steps = command == "install"
-            ? new[]
+            ? new (string Exe, string Args)[]
             {
-                $"create {serviceName} binPath= \"\\\"{exe}\\\"\" start= delayed-auto DisplayName= \"Nexus Media Server\"",
-                $"description {serviceName} \"Runs the Nexus media server and restarts it if it stops.\"",
-                $"failure {serviceName} reset= 86400 actions= restart/5000/restart/10000/restart/60000",
-                $"start {serviceName}",
+                ("sc.exe", $"create {serviceName} binPath= \"\\\"{exe}\\\"\" start= delayed-auto DisplayName= \"Nexus Media Server\""),
+                ("sc.exe", $"description {serviceName} \"Runs the Nexus media server and restarts it if it stops.\""),
+                ("sc.exe", $"failure {serviceName} reset= 86400 actions= restart/5000/restart/10000/restart/60000"),
+                ("netsh.exe", $"advfirewall firewall delete rule name=\"{FirewallRule}\""),
+                ("netsh.exe", $"advfirewall firewall add rule name=\"{FirewallRule}\" dir=in action=allow protocol=TCP localport={port} remoteip=localsubnet profile=any"),
+                ("sc.exe", $"start {serviceName}"),
             }
-            : new[] { $"stop {serviceName}", $"delete {serviceName}" };
-        foreach (var step in steps)
-        {
-            using var sc = Process.Start(new ProcessStartInfo("sc.exe", step) { UseShellExecute = false })!;
-            sc.WaitForExit();
-            if (sc.ExitCode != 0 && !(command == "uninstall" && step.StartsWith("stop", StringComparison.Ordinal)))
+            : new (string Exe, string Args)[]
             {
-                Console.Error.WriteLine($"sc.exe {step} failed with code {sc.ExitCode}. Run this from an administrator terminal.");
-                return sc.ExitCode;
+                ("sc.exe", $"stop {serviceName}"),
+                ("sc.exe", $"delete {serviceName}"),
+                ("netsh.exe", $"advfirewall firewall delete rule name=\"{FirewallRule}\""),
+            };
+        foreach (var (tool, step) in steps)
+        {
+            using var process = Process.Start(new ProcessStartInfo(tool, step) { UseShellExecute = false })!;
+            process.WaitForExit();
+            var optional = step.StartsWith("stop", StringComparison.Ordinal) || step.Contains("delete rule", StringComparison.Ordinal);
+            if (process.ExitCode != 0 && !optional)
+            {
+                Console.Error.WriteLine($"{tool} {step} failed with code {process.ExitCode}. Run this from an administrator terminal.");
+                return process.ExitCode;
             }
         }
         Console.WriteLine(command == "install"
-            ? $"Installed and started the {serviceName} service. It starts with Windows."
-            : $"Removed the {serviceName} service.");
+            ? $"Installed and started the {serviceName} service (it starts with Windows) and allowed devices on this network to reach port {port}."
+            : $"Removed the {serviceName} service and its firewall rule.");
         return 0;
     }
 }

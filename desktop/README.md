@@ -65,6 +65,9 @@ desktop\src\Nexus.ServiceHost\bin\Debug\net10.0-windows\Nexus.ServiceHost.exe in
 desktop\src\Nexus.ServiceHost\bin\Debug\net10.0-windows\Nexus.ServiceHost.exe uninstall
 ```
 
+`install` also adds the Windows Firewall rule "Nexus Media Server" (TCP 8420, local subnet only) so phones, TVs and
+other PCs on the same router can open `http://<this-pc>:8420`; `uninstall` removes it.
+
 As a Windows service it runs as Local System and starts with Windows before anyone signs in. Local System cannot see
 mapped network drives (use `\server\share` paths for network folders).
 
