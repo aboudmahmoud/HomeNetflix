@@ -1,11 +1,19 @@
 namespace Nexus.Desktop.Core.Server;
 
 /// <summary>Everything needed to run the Nexus server process on this PC.</summary>
-public sealed record ServerLaunch(string JavaPath, string JarPath, string DataDir, int Port)
+public sealed record ServerLaunch(string JavaPath, string JarPath, string DataDir, int Port, string? FfmpegDir = null)
 {
     public IReadOnlyList<string> Arguments =>
     [
         "-jar", JarPath, $"--nexus.data-dir={DataDir}", $"--server.port={Port}",
+        .. FfmpegDir is null ? Array.Empty<string>() : [$"--nexus.ffmpeg.dir={FfmpegDir}"],
+    ];
+
+    /// <summary>The same choices as environment variables, so a Windows service (another account) uses them too.</summary>
+    public IReadOnlyList<string> AsEnvironment() =>
+    [
+        $"NEXUS_JAVA={JavaPath}", $"NEXUS_JAR={JarPath}", $"NEXUS_DATA_DIR={DataDir}", $"NEXUS_PORT={Port}",
+        .. FfmpegDir is null ? Array.Empty<string>() : [$"NEXUS_FFMPEG_DIR={FfmpegDir}"],
     ];
 }
 
@@ -42,7 +50,7 @@ public sealed class ServerLocator(Func<string, string?> env, Func<string, bool> 
             : repoRoot is not null ? Path.Combine(repoRoot, "backend", "data")
             : Path.Combine(env("ProgramData") ?? @"C:\ProgramData", "Nexus");
         var port = int.TryParse(env("NEXUS_PORT"), out var p) && p is > 0 and < 65536 ? p : DefaultPort;
-        return new ServerLaunch(java, jar, dataDir, port);
+        return new ServerLaunch(java, jar, dataDir, port, FindFfmpeg());
     }
 
     /// <summary>The service host executable: next to this app (installed) or in the repository's build output.</summary>
@@ -87,6 +95,31 @@ public sealed class ServerLocator(Func<string, string?> env, Func<string, bool> 
             candidates.Add(Path.Combine(dir.Trim('"'), "java.exe"));
         }
         return candidates.FirstOrDefault(fileExists);
+    }
+
+    /// <summary>The folder holding ffmpeg.exe and ffprobe.exe, or null to let the server look for itself.</summary>
+    private string? FindFfmpeg()
+    {
+        if (env("NEXUS_FFMPEG_DIR") is { Length: > 0 } explicitDir) return explicitDir;
+        foreach (var dir in (env("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var d = dir.Trim('"');
+            if (fileExists(Path.Combine(d, "ffmpeg.exe")) && fileExists(Path.Combine(d, "ffprobe.exe"))) return d;
+        }
+        if (env("LOCALAPPDATA") is { Length: > 0 } local)
+        {
+            var packages = Path.Combine(local, "Microsoft", "WinGet", "Packages");
+            if (Directory.Exists(packages))
+            {
+                foreach (var bin in Directory.EnumerateDirectories(packages, "Gyan.FFmpeg*")
+                             .SelectMany(p => Directory.EnumerateDirectories(p, "*", SearchOption.TopDirectoryOnly))
+                             .Select(p => Path.Combine(p, "bin")).OrderDescending())
+                {
+                    if (fileExists(Path.Combine(bin, "ffmpeg.exe")) && fileExists(Path.Combine(bin, "ffprobe.exe"))) return bin;
+                }
+            }
+        }
+        return null;
     }
 
     private static IEnumerable<string> Ancestors(string start)

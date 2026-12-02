@@ -47,7 +47,15 @@ internal static class ServiceCommands
     public static int Run(string command, string serviceName)
     {
         var exe = Environment.ProcessPath!;
-        var port = ServerLocator.ForThisPc().Find(AppContext.BaseDirectory, out _)?.Port ?? 8420;
+        // Resolved now, in the installing user's session: the service runs as Local System, which has another
+        // profile (no JAVA_HOME, PATH entries or winget FFmpeg of this user), so it is handed these exact paths.
+        var launch = ServerLocator.ForThisPc().Find(AppContext.BaseDirectory, out var problem);
+        if (command == "install" && launch is null)
+        {
+            Console.Error.WriteLine(problem);
+            return 2;
+        }
+        var port = launch?.Port ?? ServerLocator.DefaultPort;
         // Phones, TVs and laptops on the home network reach the server on its port; the rule only admits devices on
         // this PC's own subnet, and covers every network type (Windows often files a home router as "Public").
         var steps = command == "install"
@@ -76,6 +84,18 @@ internal static class ServiceCommands
                 Console.Error.WriteLine($"{tool} {step} failed with code {process.ExitCode}. Run this from an administrator terminal.");
                 return process.ExitCode;
             }
+            if (step.StartsWith("create", StringComparison.Ordinal))
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{serviceName}", writable: true)!;
+                key.SetValue("Environment", launch!.AsEnvironment().ToArray(), Microsoft.Win32.RegistryValueKind.MultiString);
+            }
+        }
+        if (command == "install")
+        {
+            Console.WriteLine($"Java:   {launch!.JavaPath}");
+            Console.WriteLine($"Server: {launch.JarPath}");
+            Console.WriteLine($"Data:   {launch.DataDir}");
+            Console.WriteLine($"FFmpeg: {launch.FfmpegDir ?? "not found (no thumbnails or video details until FFmpeg is installed)"}");
         }
         Console.WriteLine(command == "install"
             ? $"Installed and started the {serviceName} service (it starts with Windows) and allowed devices on this network to reach port {port}."

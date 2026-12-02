@@ -69,6 +69,26 @@ public class ServerTests
     }
 
     [Fact]
+    public void FfmpegOnPathIsPassedToTheServerAndToTheService()
+    {
+        const string ffmpeg = @"C:\Tools\ffmpeg\bin";
+        var env = new Dictionary<string, string> { ["ProgramFiles"] = @"C:\Program Files", ["PATH"] = @"C:\Windows;" + ffmpeg };
+        var launch = Locator(env, DevJar, StudioJava, ffmpeg + @"\ffmpeg.exe", ffmpeg + @"\ffprobe.exe").Find(DesktopBin, out _)!;
+
+        Assert.Equal(ffmpeg, launch.FfmpegDir);
+        Assert.Contains($"--nexus.ffmpeg.dir={ffmpeg}", launch.Arguments);
+        Assert.Equal(
+            [$"NEXUS_JAVA={StudioJava}", $"NEXUS_JAR={DevJar}", $@"NEXUS_DATA_DIR={Repo}\backend\data", "NEXUS_PORT=8420",
+             $"NEXUS_FFMPEG_DIR={ffmpeg}"],
+            launch.AsEnvironment());
+
+        // The service is handed these values back as environment variables and must end up with the same launch.
+        var asService = launch.AsEnvironment().Select(e => e.Split('=', 2)).ToDictionary(p => p[0], p => p[1]);
+        var again = Locator(asService, DevJar, StudioJava).Find(@"C:\Windows\System32", out _)!;
+        Assert.Equal(launch, again);
+    }
+
+    [Fact]
     public void CrashesBackOffAndAHealthyRunResetsIt()
     {
         var policy = new RestartPolicy();

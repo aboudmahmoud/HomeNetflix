@@ -285,7 +285,9 @@ So you never have to open PowerShell again: install NEXUS as a **Windows service
 .\desktop\src\Nexus.ServiceHost\bin\Debug\net10.0-windows\Nexus.ServiceHost.exe install
 ```
 
-This also adds a firewall rule so devices **on your home network only** can connect.
+This also adds a firewall rule so devices **on your home network only** can connect, and hands the service the
+Java, FFmpeg and data folders it found for you (the service runs as Windows' system account, which can't see
+programs installed only for your user). Windows asks *"Do you want to allow this app to make changes?"* — click **Yes**.
 To remove it later: the same command with `uninstall` instead of `install`.
 
 > Running as a service, NEXUS cannot see *mapped* network drives (like `Z:`). Use the full network path
