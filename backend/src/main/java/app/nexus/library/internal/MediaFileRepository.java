@@ -24,7 +24,7 @@ public interface MediaFileRepository extends JpaRepository<MediaFile, Long> {
     @Query("""
             select f.id from MediaFile f join f.folder d
             where d.library.id = :libraryId and f.status = app.nexus.library.internal.MediaFile.Status.ACTIVE
-              and f.probeVersion < :version""")
+              and (f.probeVersion < :version or f.container is null)""")
     List<Long> findIdsNeedingProbe(@Param("libraryId") long libraryId, @Param("version") int version);
 
     @Query("""

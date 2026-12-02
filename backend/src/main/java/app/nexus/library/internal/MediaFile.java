@@ -159,6 +159,7 @@ public class MediaFile {
         this.probeVersion = version;
     }
 
+    /** Records the attempt; the file keeps no container, so the next scan tries it again (it may be fixed by then). */
     public void probeFailed(int version) {
         this.probeVersion = version;
     }

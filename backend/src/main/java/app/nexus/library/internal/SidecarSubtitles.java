@@ -51,7 +51,9 @@ final class SidecarSubtitles {
                 if (!CODECS.containsKey(ext) || !lower.startsWith(base + ".") || !Files.isRegularFile(sibling)) {
                     continue;
                 }
-                String middle = lower.substring(base.length() + 1, lower.length() - ext.length() - 1);
+                // "movie.en.forced.srt" → "en.forced"; "movie.srt" (same name as the video) has nothing in between.
+                int middleEnd = lower.length() - ext.length() - 1;
+                String middle = middleEnd > base.length() ? lower.substring(base.length() + 1, middleEnd) : "";
                 String language = null;
                 boolean forced = false;
                 boolean sdh = false;
