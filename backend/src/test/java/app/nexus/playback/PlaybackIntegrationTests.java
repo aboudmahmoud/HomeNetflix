@@ -190,6 +190,48 @@ class PlaybackIntegrationTests extends IntegrationTestSupport {
     }
 
     @Test
+    void subtitlesCanBeFoundInTheLibraryUploadedAndRemovedFromThePlayer() {
+        JsonNode session = start(movie("Fixture Odyssey"), CHROME);
+        String base = "/api/v1/playback/sessions/" + id(session) + "/subtitles";
+        assertThat(session.get("subtitles")).isEmpty();
+
+        // Nearby: the other movie's subtitle files in the neighbouring folder.
+        var nearby = http.get(base + "/candidates").body();
+        assertThat(nearby.valueStream().map(c -> c.get("name").asString()))
+                .contains("Fixture Feature (2020).en.srt", "Fixture Feature (2020).fr.forced.srt");
+        // Search: every word must appear in the path.
+        var found = http.get(base + "/candidates?q=fr%20forced").body();
+        assertThat(found.valueStream().map(c -> c.get("name").asString())).containsExactly("Fixture Feature (2020).fr.forced.srt");
+        JsonNode english = nearby.valueStream().filter(c -> c.get("name").asString().endsWith(".en.srt")).findFirst().orElseThrow();
+        assertThat(english.get("language").asString()).isEqualTo("eng");
+
+        // Attach from the library.
+        var attached = http.post(base, Map.of("path", english.get("path").asString())).body();
+        assertThat(attached).hasSize(1);
+        assertThat(attached.get(0).get("added").asBoolean()).isTrue();
+        assertThat(attached.get(0).get("id").asLong()).isNegative();
+        assertThat(awaitText(attached.get(0).get("url").asString())).startsWith("WEBVTT").contains("English line 1");
+        assertThat(http.post(base, Map.of("path", english.get("path").asString())).status()).isEqualTo(409);
+        assertThat(http.post(base, Map.of("path", "../../../Windows/win.ini")).status()).isEqualTo(404);
+
+        // Upload an Arabic subtitle saved in the Windows-1256 code page: shown as proper Arabic.
+        byte[] arabic = "1\r\n00:00:01,000 --> 00:00:02,000\r\nمرحبا بكم في البيت\r\n"
+                .getBytes(java.nio.charset.Charset.forName("windows-1256"));
+        var uploaded = http.request("POST", base + "/upload").file("file", "My subtitles.ar.srt", arabic).send();
+        assertThat(uploaded.status()).as(uploaded.toString()).isEqualTo(200);
+        JsonNode upload = uploaded.body().valueStream().filter(s -> "ara".equals(s.get("language").asString())).findFirst().orElseThrow();
+        assertThat(upload.get("title").asString()).isEqualTo("My subtitles.ar.srt");
+        assertThat(awaitText(upload.get("url").asString())).contains("مرحبا بكم في البيت");
+        assertThat(http.request("POST", base + "/upload").file("file", "virus.exe", new byte[] {1, 2}).send().status()).isEqualTo(400);
+
+        // Remove both; a subtitle that came with the video cannot be removed.
+        assertThat(http.delete(base + "/" + upload.get("id").asLong()).body()).hasSize(1);
+        assertThat(http.delete(base + "/" + attached.get(0).get("id").asLong()).body()).isEmpty();
+        assertThat(http.delete(base + "/5").status()).isEqualTo(400);
+        stop(session, 0);
+    }
+
+    @Test
     void stoppingNearTheEndMarksPlayedAndRecordsHistory() {
         long featureId = movie("Fixture Feature");
         JsonNode session = start(featureId, CHROME);

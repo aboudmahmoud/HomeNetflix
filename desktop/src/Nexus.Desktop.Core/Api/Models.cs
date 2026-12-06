@@ -44,6 +44,8 @@ public sealed record LibraryResponse(
     long Id, string Name, string ContentType, string? DefaultCategory, string? CreatedAt, string? LastScanAt,
     IReadOnlyList<FolderResponse> Folders);
 
+public sealed record ScanIssueResponse(long Id, string? RelativePath, string Severity, string Message);
+
 public sealed record ScanJobResponse(
     long Id, long? LibraryId, string Status, string? Phase, string? Trigger, int FilesTotal, int FilesDone,
     int FilesAdded, int FilesUpdated, int FilesRemoved, int ErrorCount, string? StartedAt, string? FinishedAt);
@@ -67,9 +69,13 @@ public sealed record StartRequest(long MediaItemId, long? StartPositionMs, Devic
 
 public sealed record AudioOption(int Index, string? Codec, string? Language, string? Title, int? Channels, bool Selected);
 
+/// <param name="Added">Added from a player (can be removed again); its id is negative.</param>
 public sealed record SubtitleOption(
     long Id, string? Language, string? Title, string? Codec, bool Forced, bool HearingImpaired, bool External,
-    bool Supported, string? Url);
+    bool Supported, string? Url, bool Added = false);
+
+/// <summary>A subtitle file in the library that can be added to the playing video.</summary>
+public sealed record SubtitleCandidate(string Path, string Name, string Folder, long SizeBytes, string? Language, bool Nearby);
 
 public sealed record NextEpisode(long Id, string Title, int? SeasonNumber, int? EpisodeNumber, long ResumePositionMs);
 

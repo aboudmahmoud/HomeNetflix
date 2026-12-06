@@ -7,6 +7,8 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.UserAgent
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
@@ -14,6 +16,8 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -89,6 +93,40 @@ class NexusApi(val baseUrl: String, engine: HttpClient = defaultHttpClient()) {
             setBody(StopRequest(positionMs))
         })
     }
+
+    // ------------------------------------------------------------ subtitles added from the player
+
+    suspend fun subtitles(sessionId: String): List<SubtitleOption> =
+        get("api/v1/playback/sessions/$sessionId/subtitles").body()
+
+    /** Subtitle files near the video, or anywhere in its library folder when [query] is given. */
+    suspend fun subtitleCandidates(sessionId: String, query: String?): List<SubtitleCandidate> =
+        checked(http.get("api/v1/playback/sessions/$sessionId/subtitles/candidates") {
+            parameter("q", query?.takeIf { it.isNotBlank() })
+        }).body()
+
+    suspend fun attachSubtitle(sessionId: String, path: String, language: String?): List<SubtitleOption> =
+        checked(http.post("api/v1/playback/sessions/$sessionId/subtitles") {
+            contentType(ContentType.Application.Json)
+            setBody(AttachSubtitleRequest(path, language?.takeIf { it.isNotBlank() }))
+        }).body()
+
+    /** Uploads a subtitle file from this phone (.srt, .ass, .ssa, .vtt; up to 5 MB). */
+    suspend fun uploadSubtitle(sessionId: String, fileName: String, bytes: ByteArray, language: String?): List<SubtitleOption> =
+        checked(http.submitFormWithBinaryData(
+            url = "api/v1/playback/sessions/$sessionId/subtitles/upload",
+            formData = formData {
+                append("file", bytes, Headers.build {
+                    append(HttpHeaders.ContentType, "application/octet-stream")
+                    append(HttpHeaders.ContentDisposition, "filename=\"${fileName.replace("\"", "")}\"")
+                })
+            },
+        ) {
+            parameter("language", language?.takeIf { it.isNotBlank() })
+        }).body()
+
+    suspend fun removeSubtitle(sessionId: String, streamId: Long): List<SubtitleOption> =
+        checked(http.delete("api/v1/playback/sessions/$sessionId/subtitles/$streamId")).body()
 
     fun close() = http.close()
 

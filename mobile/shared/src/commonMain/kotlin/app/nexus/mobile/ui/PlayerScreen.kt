@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -70,6 +71,8 @@ fun PlayerScreen(
     var ended by remember(itemId) { mutableStateOf(false) }
     var countdown by remember(itemId) { mutableStateOf<Int?>(null) }
     val handle = remember(itemId) { PlayerHandle() }
+    var showSubtitles by remember(itemId) { mutableStateOf(false) }
+    var selectedSubtitleUrl by remember(itemId) { mutableStateOf<String?>(null) }
     val currentSession by rememberUpdatedState(session)
     val currentPosition by rememberUpdatedState(position)
 
@@ -139,6 +142,7 @@ fun PlayerScreen(
                 startInStreamMs = (s.startPositionMs - s.streamOffsetMs).coerceAtLeast(0),
                 externalSubtitles = s.subtitles.filter { it.external && it.supported && it.url != null }
                     .map { api.absolute(it.url!!) to it.language },
+                selectedSubtitleUrl = selectedSubtitleUrl,
                 handle = handle,
                 events = object : PlayerEvents {
                     override fun onPosition(streamPositionMs: Long, isPlaying: Boolean) {
@@ -162,17 +166,37 @@ fun PlayerScreen(
             CircularProgressIndicator(color = NexusColors.Accent, modifier = Modifier.align(Alignment.Center))
         }
 
-        // Title + back (the native controls handle play/pause, seeking, audio and subtitles).
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Title + back (the native controls handle play/pause, seeking, audio and subtitle choice), and a button
+        // to add subtitles from this phone or the library.
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(NexusIcons.Back, "Back", tint = Color.White) }
             s?.let {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(it.title, fontWeight = FontWeight.SemiBold, color = Color.White)
                     if (it.type == "EPISODE" && it.displayTitle != it.title) {
                         Text(it.displayTitle, fontSize = 12.sp, color = Color(0xB3FFFFFF))
                     }
                 }
+                TextButton(onClick = { showSubtitles = true }) {
+                    Icon(NexusIcons.Subtitles, null, tint = Color.White)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Subtitles", color = Color.White)
+                }
             }
+        }
+
+        if (showSubtitles && s != null) {
+            SubtitlesSheet(
+                api = api,
+                sessionId = s.sessionId,
+                current = s.subtitles,
+                onChanged = { list, added ->
+                    session = s.copy(subtitles = list)
+                    selectedSubtitleUrl = added?.url?.let { api.absolute(it) }
+                    if (added != null) showSubtitles = false
+                },
+                onClose = { showSubtitles = false },
+            )
         }
 
         error?.let { message ->

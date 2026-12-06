@@ -428,6 +428,47 @@ public partial class PlayerWindow : Window
             var id = track.Id;
             Item(track.Name ?? $"Track {id}", _player.Spu == id, () => _player.SetSpu(id));
         }
+        var added = _session?.Subtitles.Where(s => s.Added).ToList() ?? [];
+        if (added.Count > 0)
+        {
+            Header("Added subtitles");
+            foreach (var sub in added)
+            {
+                var s = sub;
+                Item("✕  Remove " + (s.Title ?? "subtitles"), false, () => _ = RemoveSubtitlesAsync(s));
+            }
+        }
+        Item("+  Add subtitles…", false, OpenAddSubtitles);
+    }
+
+    private void OpenAddSubtitles()
+    {
+        if (_session is null) return;
+        var dialog = new AddSubtitlesWindow(_shell.Api, _session.SessionId) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        var before = _session.Subtitles.Select(s => s.Id).ToHashSet();
+        _session = _session with { Subtitles = dialog.Result };
+        // Show the new subtitles right away (the server converts them to WebVTT for this player).
+        foreach (var sub in dialog.Result.Where(s => !before.Contains(s.Id) && s.Url is not null))
+        {
+            _player.AddSlave(MediaSlaveType.Subtitle, _shell.Api.Absolute(sub.Url!).ToString(), sub.Id == dialog.AddedId);
+        }
+    }
+
+    private async Task RemoveSubtitlesAsync(SubtitleOption sub)
+    {
+        if (_session is null) return;
+        try
+        {
+            var list = await _shell.Api.RemoveSubtitleAsync(_session.SessionId, sub.Id);
+            _session = _session with { Subtitles = list };
+            // libVLC can't drop a track from the playing video: hide subtitles; it is gone the next time this opens.
+            _player.SetSpu(-1);
+        }
+        catch (Exception e) when (e is NexusApiException or HttpRequestException or TaskCanceledException)
+        {
+            MessageBox.Show(this, PageViewModel.Describe(e), "Nexus", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void BuildSpeedMenu()

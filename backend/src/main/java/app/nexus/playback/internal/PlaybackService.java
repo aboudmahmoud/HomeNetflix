@@ -91,8 +91,10 @@ public class PlaybackService implements ActivePlayback {
                               boolean selected) {
     }
 
+    /** @param added subtitles added from a player (they can be removed again); their id is negative */
     public record SubtitleOption(long id, String language, String codec, String title, boolean forced,
-                                 boolean hearingImpaired, boolean external, boolean supported, String url) {
+                                 boolean hearingImpaired, boolean external, boolean supported, String url,
+                                 boolean added) {
     }
 
     public record QualityOption(String label, long maxBitrate, boolean selected) {
@@ -115,7 +117,7 @@ public class PlaybackService implements ActivePlayback {
         final long userId;
         final TitleInfo title;
         final FileView file;
-        final List<StreamView> streams;
+        volatile List<StreamView> streams; // refreshed when subtitles are added or removed
         final MediaInfo media;
         final DeviceProfile profile;
         final String token;
@@ -227,6 +229,19 @@ public class PlaybackService implements ActivePlayback {
         Session s = owned(principal, sessionId);
         s.positionMs = Math.max(0, positionMs);
         end(s, true);
+    }
+
+    /** The video file a session plays (for adding subtitles to it). */
+    public long fileOf(Viewer principal, String sessionId) {
+        return owned(principal, sessionId).file.id();
+    }
+
+    /** Reloads the subtitle list after subtitles were added or removed, and returns it. */
+    public List<SubtitleOption> refreshSubtitles(Viewer principal, String sessionId) {
+        Session s = owned(principal, sessionId);
+        s.streams = mediaFiles.streamsForFiles(List.of(s.file.id())).getOrDefault(s.file.id(), List.of());
+        s.lastActivity = clock.instant();
+        return view(s).subtitles();
     }
 
     /** Labels the device that started a session (shown on the server dashboard). */
@@ -344,7 +359,8 @@ public class PlaybackService implements ActivePlayback {
             if (st.type().equals("SUBTITLE")) {
                 boolean text = Boolean.TRUE.equals(st.textSubtitle());
                 subtitles.add(new SubtitleOption(st.id(), st.language(), st.codec(), st.title(), st.forced(),
-                        st.hearingImpaired(), st.external(), text, text ? base + "/subtitles/" + st.id() + ".vtt" : null));
+                        st.hearingImpaired(), st.external(), text, text ? base + "/subtitles/" + st.id() + ".vtt" : null,
+                        st.id() < 0));
             }
         }
         long selectedBitrate = s.maxBitrate == null ? 0 : s.maxBitrate;

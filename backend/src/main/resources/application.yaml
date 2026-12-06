@@ -18,6 +18,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      # Subtitle uploads from the player (the service itself refuses files over 5 MB).
+      max-file-size: 6MB
+      max-request-size: 7MB
 
 nexus:
   # Database, image cache, transcode segments and logs live here.

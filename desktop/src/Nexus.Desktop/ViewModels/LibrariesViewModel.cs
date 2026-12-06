@@ -7,6 +7,13 @@ using Nexus.Desktop.Core.Playback;
 
 namespace Nexus.Desktop.ViewModels;
 
+public sealed record ProblemFileViewModel(string Name, string? Folder, string Message);
+
+public sealed record ProblemGroupViewModel(string Reason, string Hint, IReadOnlyList<ProblemFileViewModel> Files)
+{
+    public string CountText => " · " + Files.Count;
+}
+
 public sealed partial class LibraryItemViewModel(LibraryResponse library, LibrariesViewModel owner) : ObservableObject
 {
     public LibraryResponse Library { get; } = library;
@@ -17,6 +24,53 @@ public sealed partial class LibraryItemViewModel(LibraryResponse library, Librar
     [ObservableProperty] private string? _scanStatus;
     [ObservableProperty] private double _scanProgress;
     [ObservableProperty] private bool _isScanning;
+    [ObservableProperty] private bool _hasProblems;
+    [ObservableProperty] private bool _problemsExpanded;
+    [ObservableProperty] private string _problemsTitle = "";
+    [ObservableProperty] private IReadOnlyList<ProblemGroupViewModel> _problemGroups = [];
+
+    private long? _problemsJobId;
+
+    public string ProblemsSubtitle => ProblemsExpanded
+        ? "They are skipped or shown without details. Click to hide."
+        : "They are skipped or shown without details. Click to see which ones and why.";
+
+    public string ProblemsChevron => ProblemsExpanded ? "" : "";
+
+    partial void OnProblemsExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ProblemsSubtitle));
+        OnPropertyChanged(nameof(ProblemsChevron));
+    }
+
+    [RelayCommand]
+    private async Task ToggleProblemsAsync()
+    {
+        ProblemsExpanded = !ProblemsExpanded;
+        if (!ProblemsExpanded || _problemsJobId is not { } jobId || ProblemGroups.Count > 0) return;
+        try
+        {
+            var issues = await owner.Api.ScanIssuesAsync(jobId);
+            ProblemGroups = issues
+                .Select(i => (Issue: i, Text: Nexus.Desktop.Core.Library.ScanIssueText.Explain(i.Message)))
+                .GroupBy(x => x.Text.Reason)
+                .Select(g => new ProblemGroupViewModel(g.Key, g.First().Text.Hint, g.Select(x => File(x.Issue)).ToList()))
+                .ToList();
+        }
+        catch (Exception e) when (e is NexusApiException or HttpRequestException or TaskCanceledException)
+        {
+            ProblemGroups = [new ProblemGroupViewModel("Could not load the list", PageViewModel.Describe(e), [])];
+        }
+    }
+
+    private static ProblemFileViewModel File(ScanIssueResponse issue)
+    {
+        var path = issue.RelativePath ?? "";
+        var cut = Math.Max(path.LastIndexOf('\\'), path.LastIndexOf('/'));
+        return cut < 0
+            ? new ProblemFileViewModel(path.Length > 0 ? path : "(library folder)", null, issue.Message)
+            : new ProblemFileViewModel(path[(cut + 1)..], path[..cut].Replace("\\", " › ").Replace("/", " › "), issue.Message);
+    }
 
     public void Apply(ScanJobResponse? job)
     {
@@ -27,13 +81,21 @@ public sealed partial class LibraryItemViewModel(LibraryResponse library, Librar
             return;
         }
         IsScanning = job.Status is "QUEUED" or "RUNNING";
+        var problems = IsScanning ? 0 : job.ErrorCount;
+        if (_problemsJobId != job.Id)
+        {
+            _problemsJobId = job.Id;
+            ProblemGroups = [];
+            ProblemsExpanded = false;
+        }
+        HasProblems = problems > 0;
+        ProblemsTitle = problems == 1 ? "1 file had problems in the last scan" : $"{problems} files had problems in the last scan";
         ScanProgress = job.FilesTotal > 0 ? (double)job.FilesDone / job.FilesTotal : 0;
         ScanStatus = job.Status switch
         {
             "QUEUED" => "Waiting to scan…",
             "RUNNING" => job.FilesTotal > 0 ? $"Scanning {job.FilesDone} of {job.FilesTotal} files…" : "Looking for files…",
-            "COMPLETED" => $"Scan finished: {job.FilesAdded} added, {job.FilesUpdated} updated, {job.FilesRemoved} removed"
-                           + (job.ErrorCount > 0 ? $", {job.ErrorCount} problems" : ""),
+            "COMPLETED" => $"Scan finished: {job.FilesAdded} added, {job.FilesUpdated} updated, {job.FilesRemoved} removed",
             "FAILED" => "Scan failed",
             "CANCELLED" => "Scan cancelled",
             _ => job.Status,

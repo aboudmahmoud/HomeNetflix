@@ -83,6 +83,7 @@ public final class TestHttp {
         private final String path;
         private final Map<String, String> headers = new LinkedHashMap<>();
         private String body;
+        private byte[] bytes;
 
         private Request(String method, String path) {
             this.method = method;
@@ -91,6 +92,20 @@ public final class TestHttp {
 
         public Request header(String name, String value) {
             headers.put(name, value);
+            return this;
+        }
+
+        /** A multipart/form-data body with one file part. */
+        public Request file(String field, String fileName, byte[] content) {
+            String boundary = "nexus-test-" + System.nanoTime();
+            var out = new java.io.ByteArrayOutputStream();
+            String head = "--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\""
+                    + fileName + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+            out.writeBytes(head.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.writeBytes(content);
+            out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            bytes = out.toByteArray();
+            headers.put("Content-Type", "multipart/form-data; boundary=" + boundary);
             return this;
         }
 
@@ -104,7 +119,8 @@ public final class TestHttp {
 
         public Response send() {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                    .method(method, bytes != null ? HttpRequest.BodyPublishers.ofByteArray(bytes)
+                            : body == null ? HttpRequest.BodyPublishers.noBody()
                             : HttpRequest.BodyPublishers.ofString(body));
             headers.forEach(builder::header);
             try {

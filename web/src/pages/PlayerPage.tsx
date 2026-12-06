@@ -1,3 +1,4 @@
+import { AddSubtitles } from "../components/AddSubtitles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -52,7 +53,7 @@ export function PlayerPage() {
   const [volume, setVolume] = useState(() => Number(localStorageGet("nexus.volume") ?? 1));
   const [muted, setMuted] = useState(false);
   const [controls, setControls] = useState(true);
-  const [panel, setPanel] = useState<null | "tracks" | "quality" | "speed" | "info">(null);
+  const [panel, setPanel] = useState<null | "tracks" | "addSubs" | "quality" | "speed" | "info">(null);
   // Playback speed; kept when the next episode starts (same player).
   const [speed, setSpeed] = useState(1);
   const speedRef = useRef(1);
@@ -309,6 +310,32 @@ export function PlayerPage() {
     [restart],
   );
 
+  // Subtitles added or removed from the player: keep the session (and its ref) in step.
+  const replaceSubtitles = useCallback((subtitles: SessionView["subtitles"]) => {
+    const s = sessionRef.current;
+    if (!s) return;
+    const next = { ...s, subtitles };
+    sessionRef.current = next;
+    setSession(next);
+  }, []);
+
+  const removeSubtitles = useCallback(
+    async (id: number) => {
+      const s = sessionRef.current;
+      if (!s) return;
+      try {
+        const { data } = await api.DELETE("/api/v1/playback/sessions/{id}/subtitles/{streamId}", {
+          params: { path: { id: s.sessionId, streamId: id } },
+        });
+        if (subtitleId === id) setSubtitleId(null);
+        replaceSubtitles(data as SessionView["subtitles"]);
+      } catch (err) {
+        window.alert(errorMessage(err)); // playback goes on
+      }
+    },
+    [replaceSubtitles, subtitleId],
+  );
+
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -535,16 +562,39 @@ export function PlayerPage() {
               <h3 className="mb-3 text-lg font-semibold">Subtitles</h3>
               <Choice selected={subtitleId === null} onClick={() => setSubtitleId(null)}>Off</Choice>
               {session.subtitles.map((s) => (
-                <Choice key={s.id} selected={subtitleId === s.id} disabled={!s.supported} onClick={() => setSubtitleId(s.id)}>
-                  {languageName(s.language)}
-                  <span className="text-muted">
-                    {s.forced ? " · Forced" : ""}{s.hearingImpaired ? " · SDH" : ""}{s.title ? ` · ${s.title}` : ""}
-                    {!s.supported ? " · picture subtitles (not supported yet)" : ""}
-                  </span>
-                </Choice>
+                <div key={s.id} className="flex items-center">
+                  <div className="min-w-0 flex-1">
+                    <Choice selected={subtitleId === s.id} disabled={!s.supported} onClick={() => setSubtitleId(s.id)}>
+                      {s.language ? languageName(s.language) : s.added ? "Added subtitles" : languageName(s.language)}
+                      <span className="text-muted">
+                        {s.forced ? " · Forced" : ""}{s.hearingImpaired ? " · SDH" : ""}{s.title ? ` · ${s.title}` : ""}
+                        {!s.supported ? " · picture subtitles (not supported yet)" : ""}
+                      </span>
+                    </Choice>
+                  </div>
+                  {s.added && (
+                    <button onClick={() => removeSubtitles(s.id)} className="px-2 text-muted hover:text-ink" aria-label="Remove these subtitles" title="Remove">✕</button>
+                  )}
+                </div>
               ))}
+              <button onClick={() => setPanel("addSubs")} className="mt-2 w-full rounded px-2 py-1.5 text-left text-sm font-semibold text-accent hover:bg-white/10">
+                + Add subtitles…
+              </button>
             </div>
           </div>
+        </Panel>
+      )}
+      {session && panel === "addSubs" && (
+        <Panel onClose={() => setPanel(null)}>
+          <AddSubtitles
+            sessionId={session.sessionId}
+            onClose={() => setPanel("tracks")}
+            onChanged={(subtitles, addedId) => {
+              replaceSubtitles(subtitles);
+              if (addedId !== null) setSubtitleId(addedId);
+              setPanel(null);
+            }}
+          />
         </Panel>
       )}
       {session && panel === "quality" && (

@@ -81,6 +81,9 @@ public sealed class NexusClient : IDisposable
     public Task<List<ScanJobResponse>> ScanJobsAsync(CancellationToken ct = default) =>
         GetAsync<List<ScanJobResponse>>("api/v1/admin/scan-jobs?limit=20", ct);
 
+    public Task<List<ScanIssueResponse>> ScanIssuesAsync(long jobId, CancellationToken ct = default) =>
+        GetAsync<List<ScanIssueResponse>>($"api/v1/admin/scan-jobs/{jobId}/issues?limit=200", ct);
+
     public Task<List<DriveResponse>> DrivesAsync(CancellationToken ct = default) =>
         GetAsync<List<DriveResponse>>("api/v1/admin/filesystem/roots", ct);
 
@@ -131,6 +134,38 @@ public sealed class NexusClient : IDisposable
         await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
         return (await response.Content.ReadFromJsonAsync<T>(Json, ct).ConfigureAwait(false))!;
     }
+
+    // ------------------------------------------------------------ subtitles added from the player
+
+    public Task<List<SubtitleOption>> SubtitlesAsync(string sessionId, CancellationToken ct = default) =>
+        GetAsync<List<SubtitleOption>>($"api/v1/playback/sessions/{sessionId}/subtitles", ct);
+
+    /// <summary>Subtitle files near the video, or anywhere in its library folder when <paramref name="query"/> is given.</summary>
+    public Task<List<SubtitleCandidate>> SubtitleCandidatesAsync(string sessionId, string? query, CancellationToken ct = default) =>
+        GetAsync<List<SubtitleCandidate>>($"api/v1/playback/sessions/{sessionId}/subtitles/candidates" + Query(("q", query)), ct);
+
+    public Task<List<SubtitleOption>> AttachSubtitleAsync(string sessionId, string path, string? language,
+        CancellationToken ct = default) =>
+        SendAsync<List<SubtitleOption>>(HttpMethod.Post, $"api/v1/playback/sessions/{sessionId}/subtitles",
+            new AttachBody(path, string.IsNullOrEmpty(language) ? null : language), ct);
+
+    /// <summary>Uploads a subtitle file from this PC (.srt, .ass, .ssa, .vtt; up to 5 MB).</summary>
+    public async Task<List<SubtitleOption>> UploadSubtitleAsync(string sessionId, string filePath, string? language,
+        CancellationToken ct = default)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(await File.ReadAllBytesAsync(filePath, ct).ConfigureAwait(false));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", Path.GetFileName(filePath));
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            $"api/v1/playback/sessions/{sessionId}/subtitles/upload" + Query(("language", language))) { Content = form };
+        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, ct).ConfigureAwait(false);
+        return (await response.Content.ReadFromJsonAsync<List<SubtitleOption>>(Json, ct).ConfigureAwait(false))!;
+    }
+
+    public Task<List<SubtitleOption>> RemoveSubtitleAsync(string sessionId, long streamId, CancellationToken ct = default) =>
+        SendAsync<List<SubtitleOption>>(HttpMethod.Delete, $"api/v1/playback/sessions/{sessionId}/subtitles/{streamId}", null, ct);
 
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {
@@ -202,4 +237,6 @@ public sealed class NexusClient : IDisposable
     private sealed record HeartbeatBody(long PositionMs, bool Paused);
 
     private sealed record StopBody(long PositionMs);
+
+    private sealed record AttachBody(string Path, string? Language);
 }

@@ -28,15 +28,20 @@ public class MediaPathResolver {
 
     private final MediaFileRepository files;
     private final MediaStreamRepository streams;
+    private final Subtitles subtitles;
 
-    MediaPathResolver(MediaFileRepository files, MediaStreamRepository streams) {
+    MediaPathResolver(MediaFileRepository files, MediaStreamRepository streams, Subtitles subtitles) {
         this.files = files;
         this.streams = streams;
+        this.subtitles = subtitles;
     }
 
     /** Path of a sidecar subtitle file belonging to a media file, with the same containment check. */
     @Transactional(readOnly = true)
     public Path resolveSidecar(long mediaFileId, long streamId) {
+        if (streamId < 0) {
+            return subtitles.path(mediaFileId, streamId); // added from a player
+        }
         MediaStream stream = streams.findById(streamId)
                 .filter(s -> s.getMediaFileId() == mediaFileId && s.getExternalRelativePath() != null)
                 .orElseThrow(() -> new ApiException(ErrorCode.MEDIA_UNAVAILABLE, "Subtitle not available."));

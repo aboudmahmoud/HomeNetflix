@@ -233,6 +233,19 @@ opens like an app.
 > 📍 The address can change after the router restarts. To keep it the same forever, open your router's settings
 > and **reserve** (DHCP reservation) that address for your PC.
 
+### Subtitles
+
+- Subtitle files **next to a video with the same name** (`Movie.srt`, `Movie.ar.srt`, `Movie.en.forced.srt`) are
+  added automatically.
+- **Add any other subtitles from the player**, on every device: open the player's subtitle menu (web: *Audio &
+  Subtitles*, Windows app: the subtitles button, Android: **Subtitles** at the top) → **Add subtitles**:
+  - **Files near the video** are listed right away; **type to search all your folders** (e.g. `naruto 12 arabic`).
+  - **From this device**: pick a `.srt`, `.ass`, `.ssa` or `.vtt` file (up to 5 MB) from the phone or PC you're
+    watching on. On the server PC that means any file on it.
+  - Added subtitles can be **removed** from the same menu.
+- Your video folders are never changed: uploaded subtitles are kept in NEXUS's own data folder.
+- Arabic subtitles saved in the old Windows encoding (not UTF-8) are detected and shown correctly.
+
 ---
 
 ## 8. The Windows app (optional)

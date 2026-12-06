@@ -138,7 +138,23 @@ data class SubtitleOption(
     val external: Boolean = false,
     val supported: Boolean = false,
     val url: String? = null,
+    /** Added from a player: can be removed again (its id is negative). */
+    val added: Boolean = false,
 )
+
+/** A subtitle file in the library that can be added to the playing video. */
+@Serializable
+data class SubtitleCandidate(
+    val path: String,
+    val name: String,
+    val folder: String = "",
+    val sizeBytes: Long = 0,
+    val language: String? = null,
+    val nearby: Boolean = false,
+)
+
+@Serializable
+data class AttachSubtitleRequest(val path: String, val language: String? = null)
 
 @Serializable
 data class NextEpisode(

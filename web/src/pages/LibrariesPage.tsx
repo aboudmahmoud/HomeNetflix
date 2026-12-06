@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "../api/client";
-import { fetchDrives, fetchFolder, fetchScanIssues, keys, useLibraries, useScanJobs } from "../api/queries";
+import { fetchDrives, fetchFolder, keys, useLibraries, useScanJobs } from "../api/queries";
+import { ScanProblems } from "../components/ScanProblems";
 import type { ContentType, Library, ScanJob } from "../api/types";
 import { ErrorBox, Field, Spinner, inputClass, primaryButton, secondaryButton } from "../components/ui";
 import { formatBytes } from "../lib/format";
@@ -170,8 +171,6 @@ function LibraryCard({ library, job }: { library: Library; job?: ScanJob }) {
 }
 
 function ScanStatus({ job }: { job: ScanJob }) {
-  const [showIssues, setShowIssues] = useState(false);
-  const issues = useQuery({ queryKey: ["scan-issues", job.id], queryFn: () => fetchScanIssues(job.id), enabled: showIssues });
   const active = job.status === "QUEUED" || job.status === "RUNNING";
   const percent = job.filesTotal > 0 ? Math.round((job.filesDone / job.filesTotal) * 100) : null;
   const phase = { WALKING: "Finding files", PROBING: "Analysing files", IDENTIFYING: "Identifying titles" }[job.phase ?? ""] ?? "Queued";
@@ -200,23 +199,9 @@ function ScanStatus({ job }: { job: ScanJob }) {
           <span>{job.filesUpdated} updated</span>
           <span>{job.filesRemoved} missing</span>
           {job.finishedAt && <span>{new Date(job.finishedAt).toLocaleString()}</span>}
-          {job.errorCount > 0 && (
-            <button className="text-amber-400 underline" onClick={() => setShowIssues((s) => !s)}>
-              {job.errorCount} problem{job.errorCount === 1 ? "" : "s"}
-            </button>
-          )}
         </div>
       )}
-      {showIssues && (
-        <ul className="mt-3 max-h-60 space-y-1 overflow-auto rounded bg-black/40 p-3 font-mono text-xs">
-          {issues.data?.map((i) => (
-            <li key={i.id}>
-              <span className={i.severity === "ERROR" ? "text-accent" : "text-amber-400"}>{i.severity}</span> {i.relativePath && <span className="text-muted">{i.relativePath}: </span>}
-              {i.message}
-            </li>
-          ))}
-        </ul>
-      )}
+      {!active && <ScanProblems job={job} />}
     </div>
   );
 }

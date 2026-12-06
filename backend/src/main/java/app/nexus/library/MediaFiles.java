@@ -21,10 +21,12 @@ public class MediaFiles {
 
     private final MediaFileRepository files;
     private final MediaStreamRepository streams;
+    private final Subtitles subtitles;
 
-    MediaFiles(MediaFileRepository files, MediaStreamRepository streams) {
+    MediaFiles(MediaFileRepository files, MediaStreamRepository streams, Subtitles subtitles) {
         this.files = files;
         this.streams = streams;
+        this.subtitles = subtitles;
     }
 
     /** A file as other modules see it. Never contains an absolute path. */
@@ -64,6 +66,9 @@ public class MediaFiles {
                     s.getChannels(), s.getChannelLayout(), s.isDefault(), s.isForced(), s.isHearingImpaired(),
                     s.getTextSubtitle(), s.getExternalRelativePath() != null));
         }
+        // Subtitles added from a player come after the file's own tracks.
+        subtitles.streams(fileIds).forEach((fileId, added) ->
+                result.computeIfAbsent(fileId, id -> new java.util.ArrayList<>()).addAll(added));
         return result;
     }
 

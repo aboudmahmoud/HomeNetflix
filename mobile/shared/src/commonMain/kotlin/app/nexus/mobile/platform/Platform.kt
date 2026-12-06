@@ -52,13 +52,27 @@ class PlayerHandle {
 /**
  * Native video surface with its own controls (Android: Media3 ExoPlayer + PlayerView, which also provides the
  * audio-track and subtitle menus). [url] changes when the server restarts the stream at another position.
+ * When [externalSubtitles] change (subtitles added from the player) the video reloads where it is, and the
+ * subtitles at [selectedSubtitleUrl] are switched on.
  */
 @Composable
 expect fun VideoPlayer(
     url: String,
     startInStreamMs: Long,
     externalSubtitles: List<Pair<String, String?>>,
+    selectedSubtitleUrl: String?,
     handle: PlayerHandle,
     events: PlayerEvents,
     modifier: Modifier,
 )
+
+/**
+ * The phone's file picker for a subtitle file. Returns the function that opens it; [onPicked] gets the file's name
+ * and contents, [onError] a message when it cannot be read or is larger than [maxBytes].
+ */
+@Composable
+expect fun rememberSubtitleFilePicker(
+    maxBytes: Long,
+    onPicked: (name: String, bytes: ByteArray) -> Unit,
+    onError: (String) -> Unit,
+): () -> Unit

@@ -40,7 +40,8 @@ class SubtitleService {
      * @param streamIndex ffprobe stream index for embedded tracks, null for a sidecar file
      */
     Path webVtt(long fileId, long streamId, long fileSize, Path source, Integer streamIndex) {
-        Path cached = cacheDir.resolve(fileId + "-" + streamId + "-" + Long.toHexString(fileSize) + ".vtt");
+        // "v2": files cached before the text-encoding detection was added are converted again.
+        Path cached = cacheDir.resolve("v2-" + fileId + "-" + streamId + "-" + Long.toHexString(fileSize) + ".vtt");
         if (Files.isRegularFile(cached)) {
             return cached;
         }
@@ -53,8 +54,12 @@ class SubtitleService {
             }
             Files.createDirectories(cacheDir);
             Path tmp = cacheDir.resolve(cached.getFileName() + ".tmp");
-            List<String> cmd = new java.util.ArrayList<>(List.of(exe.toString(), "-hide_banner", "-loglevel", "error",
-                    "-nostdin", "-i", source.toString()));
+            List<String> cmd = new java.util.ArrayList<>(List.of(exe.toString(), "-hide_banner", "-loglevel", "error", "-nostdin"));
+            String charset = streamIndex == null ? SubtitleCharset.detect(source) : null;
+            if (charset != null) {
+                cmd.addAll(List.of("-sub_charenc", charset)); // e.g. an Arabic .srt saved as Windows-1256
+            }
+            cmd.addAll(List.of("-i", source.toString()));
             if (streamIndex != null) {
                 cmd.addAll(List.of("-map", "0:" + streamIndex));
             }
