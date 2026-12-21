@@ -42,7 +42,7 @@ class DatabaseIntegrationTests extends IntegrationTestSupport {
                 "users", "libraries", "library_folders", "scan_jobs", "scan_issues",
                 "media_items", "genres", "media_item_genres", "people", "media_item_people", "media_external_ids",
                 "media_images", "media_files", "media_streams", "playback_sessions", "playback_progress",
-                "watch_history", "server_settings", "media_search", "added_subtitles");
+                "watch_history", "server_settings", "media_search", "added_subtitles", "category_overrides");
     }
 
     @Test

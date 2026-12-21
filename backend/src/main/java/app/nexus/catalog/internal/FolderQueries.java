@@ -29,7 +29,7 @@ public class FolderQueries {
      * @param watchedCount of those, how many are watched to the end
      */
     public record FolderEntry(long rootId, String path, String name, int fileCount, int watchedCount,
-                              String thumbnailUrl) {
+                              String thumbnailUrl, boolean moved) {
     }
 
     /**
@@ -37,7 +37,7 @@ public class FolderQueries {
      * @param subtitle what the file was identified as ("S1 E2 · Episode 2", or the movie title and year)
      */
     public record FileEntry(long fileId, long itemId, String type, String name, String subtitle, Long durationMs,
-                            String resolution, String thumbnailUrl, long positionMs, boolean played) {
+                            String resolution, String thumbnailUrl, long positionMs, boolean played, boolean moved) {
     }
 
     /** One folder's contents. At the top level rootId is null, path is "" and breadcrumbs is empty. */
@@ -61,6 +61,8 @@ public class FolderQueries {
         String path = rootId == null ? "" : normalize(rawPath);
         String prefix = path.isEmpty() ? "" : path + "/";
         List<Row> rows = rows(kind, rootId, prefix, userId);
+        java.util.Set<String> moved = new java.util.HashSet<>(jdbc.sql("SELECT library_folder_id || ':' || path FROM category_overrides")
+                .query(String.class).list());
 
         Map<String, List<Row>> folders = new LinkedHashMap<>();
         List<Row> files = new ArrayList<>();
@@ -79,26 +81,34 @@ public class FolderQueries {
             String name = first.path().substring(prefix.length()).split("/", 2)[0];
             int watched = (int) content.stream().filter(Row::played).count();
             return new FolderEntry(first.rootId(), prefix + name, name, content.size(), watched,
-                    fileThumbnailUrl(first.fileId()));
+                    fileThumbnailUrl(first.fileId()), moved.contains(first.rootId() + ":" + prefix + name));
         }).sorted(Comparator.comparing(FolderEntry::name, NaturalOrder.INSTANCE)).toList();
 
         List<FileEntry> fileEntries = files.stream()
                 .sorted(Comparator.comparing(Row::path, NaturalOrder.INSTANCE))
-                .map(FolderQueries::file).toList();
+                .map(row -> file(row, moved.contains(row.rootId() + ":" + row.path()))).toList();
 
         return new FolderListing(rootId, path, path.isEmpty() ? null : last(path), crumbs(rootId, path),
                 folderEntries, fileEntries);
     }
 
+    /** Where a present file sits: its library folder and "/"-separated path inside it. */
+    public record FileLocation(long rootId, String path) {
+    }
+
+    @Transactional(readOnly = true)
+    public FileLocation location(long fileId) {
+        return jdbc.sql("""
+                        SELECT library_folder_id, replace(relative_path, '\\', '/') FROM media_files
+                        WHERE id = ? AND status = 'ACTIVE'""")
+                .param(fileId).query((rs, n) -> new FileLocation(rs.getLong(1), rs.getString(2))).optional()
+                .orElseThrow(() -> new app.nexus.common.error.ApiException(app.nexus.common.error.ErrorCode.NOT_FOUND,
+                        "File not found."));
+    }
+
     private List<Row> rows(Kind kind, Long rootId, String prefix, long userId) {
-        String filter = switch (kind) {
-            case ANIME -> "i.category = 'ANIME'";
-            // Every file shows in exactly one tab: by library type, and by what it is in a mixed library.
-            case MOVIES -> "i.category <> 'ANIME' AND (l.content_type = 'MOVIES'"
-                    + " OR (l.content_type = 'MIXED' AND i.type = 'MOVIE'))";
-            case SHOWS -> "i.category <> 'ANIME' AND (l.content_type = 'SHOWS'"
-                    + " OR (l.content_type = 'MIXED' AND i.type = 'EPISODE'))";
-        };
+        // Every file shows in exactly one tab (see CategoryOverrides.TAB_SQL).
+        String filter = CategoryOverrides.TAB_SQL + " = '" + kind.name() + "'";
         StringBuilder sql = new StringBuilder("""
                 SELECT f.id AS file_id, f.library_folder_id AS root_id, replace(f.relative_path, '\\', '/') AS path,
                        f.duration_ms, f.resolution_class, i.id AS item_id, i.type, i.title, i.year,
@@ -131,7 +141,7 @@ public class FolderQueries {
                 rs.getLong("position_ms"), rs.getInt("played") != 0)).list();
     }
 
-    private static FileEntry file(Row row) {
+    private static FileEntry file(Row row, boolean moved) {
         String fileName = last(row.path());
         int dot = fileName.lastIndexOf('.');
         String name = dot > 0 ? fileName.substring(0, dot) : fileName;
@@ -144,7 +154,7 @@ public class FolderQueries {
             subtitle = row.title() + (row.year() == null ? "" : " (" + row.year() + ")");
         }
         return new FileEntry(row.fileId(), row.itemId(), row.type(), name, subtitle, row.durationMs(),
-                row.resolution(), fileThumbnailUrl(row.fileId()), row.positionMs(), row.played());
+                row.resolution(), fileThumbnailUrl(row.fileId()), row.positionMs(), row.played(), moved);
     }
 
     private static List<Crumb> crumbs(Long rootId, String path) {

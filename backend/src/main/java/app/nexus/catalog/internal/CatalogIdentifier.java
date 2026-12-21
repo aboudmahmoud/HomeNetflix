@@ -53,7 +53,7 @@ class CatalogIdentifier implements LibraryScanHandler {
     }
 
     @Override
-    public void afterScan(long libraryId) {
+    public synchronized void afterScan(long libraryId) {
         List<FileView> unlinked = mediaFiles.unlinked(libraryId);
         for (int i = 0; i < unlinked.size(); i += BATCH) {
             List<FileView> batch = unlinked.subList(i, Math.min(unlinked.size(), i + BATCH));
@@ -69,8 +69,21 @@ class CatalogIdentifier implements LibraryScanHandler {
      * Identifies every file of a library again with the current rules. Titles keep their id when they still match;
      * when a file moves to another title, its watch progress and history go with it.
      */
-    public void reidentify(long libraryId) {
-        Map<Long, Long> before = mediaFiles.unlinkForReidentification(libraryId);
+    public synchronized void reidentify(long libraryId) {
+        relink(libraryId, mediaFiles.unlinkForReidentification(libraryId));
+    }
+
+    /** Identifies the files of one library folder at or below {@code path} again (they were moved to another tab). */
+    synchronized void reidentify(long libraryId, long libraryFolderId, String path) {
+        relink(libraryId, mediaFiles.unlinkForReidentification(libraryFolderId, path));
+    }
+
+    /** Runs {@code work} while no scan is identifying files, so a move and a scan never interleave. */
+    synchronized void withLibrary(Runnable work) {
+        work.run();
+    }
+
+    private void relink(long libraryId, Map<Long, Long> before) {
         List<FileView> unlinked = mediaFiles.unlinked(libraryId);
         for (int i = 0; i < unlinked.size(); i += BATCH) {
             List<FileView> batch = unlinked.subList(i, Math.min(unlinked.size(), i + BATCH));
@@ -102,8 +115,14 @@ class CatalogIdentifier implements LibraryScanHandler {
     }
 
     private void identify(FileView file) {
-        ParsedMedia parsed = parser.parse(file.relativePath(), hint(file.contentType()));
-        long itemId = parsed.kind() == ParsedMedia.Kind.MOVIE ? movie(file, parsed) : episode(file, parsed);
+        // A folder or file the viewer moved to another tab is read with that tab's rules and gets its category.
+        Optional<FolderQueries.Kind> moved = CategoryOverrides.kindFor(jdbc, file.libraryFolderId(), file.relativePath());
+        ContentType type = moved.map(CategoryOverrides::contentType).orElse(file.contentType());
+        Category category = moved.map(CategoryOverrides::category).orElse(file.libraryCategory());
+        ParsedMedia parsed = parser.parse(file.relativePath(), hint(type));
+        long itemId = parsed.kind() == ParsedMedia.Kind.MOVIE
+                ? movie(file, parsed, category != null ? category : Category.MOVIE)
+                : episode(file, parsed, category != null ? category : Category.TV);
         mediaFiles.link(file.id(), itemId, parsed.edition());
         if (file.durationMs() != null) {
             jdbc.sql("UPDATE media_items SET runtime_minutes = ? WHERE id = ? AND runtime_minutes IS NULL")
@@ -120,31 +139,31 @@ class CatalogIdentifier implements LibraryScanHandler {
         };
     }
 
-    private long movie(FileView file, ParsedMedia parsed) {
+    private long movie(FileView file, ParsedMedia parsed, Category category) {
         String sortTitle = MediaNameParser.sortTitle(parsed.title());
         Optional<Long> existing = jdbc.sql("""
                         SELECT id FROM media_items
-                        WHERE library_id = ? AND type = 'MOVIE' AND sort_title = ? AND year IS ?
+                        WHERE library_id = ? AND type = 'MOVIE' AND sort_title = ? AND year IS ? AND category = ?
                         ORDER BY id LIMIT 1""")
-                .params(file.libraryId(), sortTitle, parsed.year()).query(Long.class).optional();
+                .params(file.libraryId(), sortTitle, parsed.year(), category.name()).query(Long.class).optional();
         if (existing.isPresent()) {
             return existing.get();
         }
-        Category category = file.libraryCategory() != null ? file.libraryCategory() : Category.MOVIE;
         long id = insert("MOVIE", category, file.libraryId(), null, null, parsed.title(), parsed.year(),
                 null, null, null, null, false);
         index(id, parsed.title());
         return id;
     }
 
-    private long episode(FileView file, ParsedMedia parsed) {
-        Category category = file.libraryCategory() != null ? file.libraryCategory() : Category.TV;
+    private long episode(FileView file, ParsedMedia parsed, Category category) {
         String showSort = MediaNameParser.sortTitle(parsed.title());
-        // Same name but a different year is a different show ("Ben 10 (2005)" and "Ben 10 (2016)").
+        // Same name but a different year is a different show ("Ben 10 (2005)" and "Ben 10 (2016)"); so is the same
+        // show in another tab (part of it moved to Anime).
         long showId = jdbc.sql("""
                         SELECT id FROM media_items
-                        WHERE library_id = ? AND type = 'SHOW' AND sort_title = ? AND year IS ? ORDER BY id LIMIT 1""")
-                .params(file.libraryId(), showSort, parsed.year()).query(Long.class).optional()
+                        WHERE library_id = ? AND type = 'SHOW' AND sort_title = ? AND year IS ? AND category = ?
+                        ORDER BY id LIMIT 1""")
+                .params(file.libraryId(), showSort, parsed.year(), category.name()).query(Long.class).optional()
                 .orElseGet(() -> {
                     long id = insert("SHOW", category, file.libraryId(), null, null, parsed.title(), parsed.year(),
                             null, null, null, null, false);

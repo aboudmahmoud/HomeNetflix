@@ -510,6 +510,35 @@
         "tags" : [ "Catalog" ]
       }
     },
+    "/api/v1/folders/category" : {
+      "put" : {
+        "operationId" : "move",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MoveResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Move a folder (everything inside it) or one file to the Movies, TV Shows or Anime tab, or back to its library's tab with kind null. Moved files are identified again; progress is kept.",
+        "tags" : [ "Catalog" ]
+      }
+    },
     "/api/v1/home" : {
       "get" : {
         "operationId" : "home",
@@ -1797,6 +1826,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "moved" : {
+            "type" : "boolean"
+          },
           "name" : {
             "type" : "string"
           },
@@ -1827,6 +1859,9 @@
           "fileCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "moved" : {
+            "type" : "boolean"
           },
           "name" : {
             "type" : "string"
@@ -2169,6 +2204,34 @@
           "serverMemoryUsedBytes" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "MoveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fileId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "root" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "MoveResult" : {
+        "type" : "object",
+        "properties" : {
+          "files" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

@@ -22,6 +22,8 @@ public sealed partial class FolderCardViewModel(FolderEntry entry, FolderViewMod
 
     [RelayCommand]
     private void Open() => owner.Open(entry.RootId, entry.Path);
+
+    public SectionMoves Moves { get; } = new(owner, new MoveRequest(entry.RootId, entry.Path, null, null), entry.Name, entry.Moved);
 }
 
 /// <summary>A video file in the folder, numbered in folder order; clicking plays exactly this file.</summary>
@@ -44,6 +46,23 @@ public sealed partial class FileRowViewModel(FileEntry file, int number, FolderV
 
     [RelayCommand]
     private void Play() => shell.Play(file.ItemId, startPositionMs: null, fileId: file.FileId);
+
+    public SectionMoves Moves { get; } = new(owner, new MoveRequest(null, null, file.FileId, null), file.Name, file.Moved);
+}
+
+/// <summary>
+/// "Move to" menu of a folder tile or file row: to another section (Movies, TV Shows, Anime), or back where its library
+/// puts it. A folder moves with everything inside it.
+/// </summary>
+public sealed partial class SectionMoves(FolderViewModel owner, MoveRequest target, string name, bool moved)
+{
+    public bool CanMoveToMovies => owner.Kind != "MOVIES";
+    public bool CanMoveToShows => owner.Kind != "SHOWS";
+    public bool CanMoveToAnime => owner.Kind != "ANIME";
+    public bool CanUndo { get; } = moved;
+
+    [RelayCommand]
+    private Task MoveTo(string? kind) => owner.MoveAsync(target with { Kind = string.IsNullOrEmpty(kind) ? null : kind }, name);
 }
 
 public sealed partial class CrumbViewModel(string name, long? rootId, string? path, bool isLast, FolderViewModel owner)
@@ -68,6 +87,10 @@ public sealed partial class FolderViewModel(Shell shell, string navKey, string t
 {
     public override string? NavKey => navKey;
     public string Title { get; } = title;
+    public string Kind => kind;
+
+    /// <summary>What the last move did ("Moved “Naruto” to Anime."), shown above the folder.</summary>
+    [ObservableProperty] private string? _notice;
 
     public ObservableCollection<CrumbViewModel> Breadcrumbs { get; } = [];
     public ObservableCollection<FolderCardViewModel> Folders { get; } = [];
@@ -109,6 +132,32 @@ public sealed partial class FolderViewModel(Shell shell, string navKey, string t
         if (root is null) Shell.Navigate(NavKey!);
         else Shell.OpenFolder(NavKey!, Title, kind, root.Value, folderPath ?? "");
     }
+
+    internal async Task MoveAsync(MoveRequest request, string name)
+    {
+        try
+        {
+            await Api.MoveToSectionAsync(request);
+            Notice = request.Kind is null
+                ? $"“{name}” is back in its library's section."
+                : $"Moved “{name}” to {SectionName(request.Kind)}.";
+            await RefreshAsync();
+        }
+        catch (Exception e) when (e is NexusApiException or HttpRequestException or TaskCanceledException)
+        {
+            Notice = "Could not move it: " + Describe(e);
+        }
+    }
+
+    [RelayCommand]
+    private void DismissNotice() => Notice = null;
+
+    private static string SectionName(string kind) => kind switch
+    {
+        "MOVIES" => "Movies",
+        "SHOWS" => "TV Shows",
+        _ => "Anime",
+    };
 
     internal string? AbsoluteUrl(string? url) => url is null ? null : Api.Absolute(url).ToString();
 }

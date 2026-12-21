@@ -62,4 +62,14 @@ public interface MediaFileRepository extends JpaRepository<MediaFile, Long> {
             where f.status = app.nexus.library.internal.MediaFile.Status.ACTIVE
               and f.folder.id in (select d.id from LibraryFolder d where d.library.id = :libraryId)""")
     int unlinkActive(@Param("libraryId") long libraryId);
+
+    @Query("""
+            select f.id, f.mediaItemId, f.relativePath from MediaFile f
+            where f.folder.id = :folderId and f.mediaItemId is not null
+              and f.status = app.nexus.library.internal.MediaFile.Status.ACTIVE""")
+    List<Object[]> findActiveLinksInFolder(@Param("folderId") long folderId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update MediaFile f set f.mediaItemId = null where f.id in :ids")
+    int unlink(@Param("ids") Collection<Long> ids);
 }

@@ -199,6 +199,7 @@ data class FolderEntry(
     val fileCount: Int,
     val watchedCount: Int,
     val thumbnailUrl: String? = null,
+    val moved: Boolean = false,
 )
 
 @Serializable
@@ -213,7 +214,15 @@ data class FileEntry(
     val thumbnailUrl: String? = null,
     val positionMs: Long = 0,
     val played: Boolean = false,
+    val moved: Boolean = false,
 )
+
+/** Moves a folder ([root] + [path]) or one file to "MOVIES", "SHOWS" or "ANIME"; [kind] null undoes a move. */
+@Serializable
+data class MoveRequest(val root: Long? = null, val path: String? = null, val fileId: Long? = null, val kind: String? = null)
+
+@Serializable
+data class MoveResult(val files: Int = 0)
 
 @Serializable
 data class FolderListing(

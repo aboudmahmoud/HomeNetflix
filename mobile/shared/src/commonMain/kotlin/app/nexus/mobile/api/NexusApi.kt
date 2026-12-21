@@ -13,6 +13,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -51,6 +52,13 @@ class NexusApi(val baseUrl: String, engine: HttpClient = defaultHttpClient()) {
             parameter("kind", kind)
             parameter("root", root)
             parameter("path", path)
+        }).body()
+
+    /** Moves a folder (with everything in it) or one file to another section, or back with kind null. */
+    suspend fun moveToSection(request: MoveRequest): MoveResult =
+        checked(http.put("api/v1/folders/category") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
         }).body()
 
     suspend fun item(id: Long): ItemDetail = get("api/v1/items/$id").body()

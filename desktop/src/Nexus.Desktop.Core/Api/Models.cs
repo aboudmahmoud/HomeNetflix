@@ -92,10 +92,15 @@ public sealed record SessionView(
 public sealed record FolderCrumb(long RootId, string Path, string Name);
 
 public sealed record FolderEntry(long RootId, string Path, string Name, int FileCount, int WatchedCount,
-    string? ThumbnailUrl);
+    string? ThumbnailUrl, bool Moved = false);
 
 public sealed record FileEntry(long FileId, long ItemId, string Type, string Name, string? Subtitle, long? DurationMs,
-    string? Resolution, string? ThumbnailUrl, long PositionMs, bool Played);
+    string? Resolution, string? ThumbnailUrl, long PositionMs, bool Played, bool Moved = false);
+
+/// <summary>Moves a folder (Root + Path) or one file to MOVIES, SHOWS or ANIME; Kind null undoes a move.</summary>
+public sealed record MoveRequest(long? Root, string? Path, long? FileId, string? Kind);
+
+public sealed record MoveResult(int Files);
 
 public sealed record FolderListing(long? RootId, string Path, string? Name, IReadOnlyList<FolderCrumb> Breadcrumbs,
     IReadOnlyList<FolderEntry> Folders, IReadOnlyList<FileEntry> Files);

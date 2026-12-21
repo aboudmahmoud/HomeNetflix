@@ -13,6 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +27,7 @@ import app.nexus.catalog.internal.CatalogQueries.ItemCard;
 import app.nexus.catalog.internal.CatalogQueries.ItemDetail;
 import app.nexus.catalog.internal.CatalogQueries.Page;
 import app.nexus.catalog.internal.CatalogQueries.SeasonSummary;
+import app.nexus.catalog.internal.CategoryOverrides;
 import app.nexus.catalog.internal.FolderQueries;
 import app.nexus.catalog.internal.FolderQueries.FolderListing;
 import app.nexus.catalog.internal.ThumbnailService;
@@ -42,9 +45,12 @@ class CatalogController {
     private final CatalogQueries queries;
     private final ThumbnailService thumbnails;
     private final FolderQueries folders;
+    private final CategoryOverrides overrides;
 
-    CatalogController(CatalogQueries queries, ThumbnailService thumbnails, FolderQueries folders) {
+    CatalogController(CatalogQueries queries, ThumbnailService thumbnails, FolderQueries folders,
+                      CategoryOverrides overrides) {
         this.folders = folders;
+        this.overrides = overrides;
         this.queries = queries;
         this.thumbnails = thumbnails;
     }
@@ -113,13 +119,47 @@ class CatalogController {
     FolderListing folders(Viewer principal, @RequestParam String kind,
                           @RequestParam(required = false) Long root,
                           @RequestParam(required = false) String path) {
-        FolderQueries.Kind k = switch (kind) {
+        return folders.list(kind(kind), root, path, principal.userId());
+    }
+
+    /**
+     * @param root   library folder id of a folder to move (with {@code path}), or null when moving one file
+     * @param fileId the file to move, instead of root and path
+     * @param kind   MOVIES, SHOWS or ANIME; null puts it back where its library type says
+     */
+    record MoveRequest(Long root, String path, Long fileId, String kind) {
+    }
+
+    record MoveResult(int files) {
+    }
+
+    @PutMapping(path = "/folders/category", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Move a folder (everything inside it) or one file to the Movies, TV Shows or Anime tab, "
+            + "or back to its library's tab with kind null. Moved files are identified again; progress is kept.")
+    MoveResult move(@RequestBody MoveRequest body) {
+        FolderQueries.Kind kind = body.kind() == null || body.kind().isBlank() ? null : kind(body.kind());
+        long root;
+        String path;
+        if (body.fileId() != null) {
+            FolderQueries.FileLocation where = folders.location(body.fileId());
+            root = where.rootId();
+            path = where.path();
+        } else if (body.root() != null && body.path() != null && !body.path().isBlank()) {
+            root = body.root();
+            path = body.path();
+        } else {
+            throw new ApiException(ErrorCode.BAD_REQUEST, "Give fileId, or root and path of a folder.");
+        }
+        return new MoveResult(overrides.move(root, path, kind));
+    }
+
+    private static FolderQueries.Kind kind(String kind) {
+        return switch (kind) {
             case "MOVIES" -> FolderQueries.Kind.MOVIES;
             case "ANIME" -> FolderQueries.Kind.ANIME;
             case "SHOWS" -> FolderQueries.Kind.SHOWS;
             default -> throw new ApiException(ErrorCode.BAD_REQUEST, "kind must be MOVIES, SHOWS or ANIME.");
         };
-        return folders.list(k, root, path, principal.userId());
     }
 
     @GetMapping("/search")

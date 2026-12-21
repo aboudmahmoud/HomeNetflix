@@ -246,6 +246,16 @@ opens like an app.
 - Your video folders are never changed: uploaded subtitles are kept in NEXUS's own data folder.
 - Arabic subtitles saved in the old Windows encoding (not UTF-8) are detected and shown correctly.
 
+### Something is in the wrong section?
+
+An anime folder showing under **TV Shows**, or a movie under **TV Shows**? Move it, on any device:
+
+- Click the **⋯** button on the folder (or on a single video) → **Move to** → **Movies**, **TV Shows** or **Anime**.
+  In the Windows app you can also right-click it.
+- A folder moves **with everything inside it**. Your watch progress stays.
+- Changed your mind? Open **⋯** again → **Undo move** puts it back where its library puts it.
+- Only NEXUS's view changes: no files are moved on your disk, and the move is remembered after rescans.
+
 ---
 
 ## 8. The Windows app (optional)

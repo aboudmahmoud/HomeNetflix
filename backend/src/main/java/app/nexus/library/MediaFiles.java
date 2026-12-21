@@ -30,7 +30,7 @@ public class MediaFiles {
     }
 
     /** A file as other modules see it. Never contains an absolute path. */
-    public record FileView(long id, long libraryId, ContentType contentType, Category libraryCategory,
+    public record FileView(long id, long libraryId, long libraryFolderId, ContentType contentType, Category libraryCategory,
                            String relativePath, long sizeBytes, String container, Long durationMs, Integer width,
                            Integer height, String videoCodec, Integer videoBitDepth, String hdrFormat,
                            String resolutionClass, String versionLabel, Long mediaItemId, Instant addedAt) {
@@ -95,6 +95,26 @@ public class MediaFiles {
         return previous;
     }
 
+    /**
+     * Like {@link #unlinkForReidentification(long)}, for the present files of one library folder at or below
+     * {@code path} ("/"-separated, relative to the folder; "" is the whole folder): a folder or file moved to another tab.
+     */
+    @Transactional
+    public Map<Long, Long> unlinkForReidentification(long libraryFolderId, String path) {
+        Map<Long, Long> previous = new LinkedHashMap<>();
+        for (Object[] row : files.findActiveLinksInFolder(libraryFolderId)) {
+            String p = ((String) row[2]).replace('\\', '/');
+            if (path.isEmpty() || p.equals(path) || p.startsWith(path + "/")) {
+                previous.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+            }
+        }
+        List<Long> ids = List.copyOf(previous.keySet());
+        for (int i = 0; i < ids.size(); i += 500) {
+            files.unlink(ids.subList(i, Math.min(ids.size(), i + 500)));
+        }
+        return previous;
+    }
+
     @Transactional(readOnly = true)
     public Map<Long, Long> links(Collection<Long> fileIds) {
         Map<Long, Long> result = new LinkedHashMap<>();
@@ -108,7 +128,7 @@ public class MediaFiles {
 
     private static FileView view(MediaFile f) {
         Library library = f.getFolder().getLibrary();
-        return new FileView(f.getId(), library.getId(), library.getContentType(), library.effectiveCategory(),
+        return new FileView(f.getId(), library.getId(), f.getFolder().getId(), library.getContentType(), library.effectiveCategory(),
                 f.getRelativePath(), f.getSizeBytes(), f.getContainer(), f.getDurationMs(), f.getWidth(), f.getHeight(),
                 f.getVideoCodec(), f.getVideoBitDepth(), f.getHdrFormat(), f.getResolutionClass(), f.getVersionLabel(),
                 f.getMediaItemId(), f.getAddedAt());

@@ -55,6 +55,9 @@ public sealed class NexusClient : IDisposable
         GetAsync<FolderListing>("api/v1/folders" + Query(("kind", kind),
             ("root", root?.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("path", path)), ct);
 
+    public Task<MoveResult> MoveToSectionAsync(MoveRequest request, CancellationToken ct = default) =>
+        SendAsync<MoveResult>(HttpMethod.Put, "api/v1/folders/category", request, ct);
+
     public Task MarkPlayedAsync(long itemId, bool played, CancellationToken ct = default) =>
         SendAsync(played ? HttpMethod.Post : HttpMethod.Delete, $"api/v1/me/played/{itemId}", null, ct);
 

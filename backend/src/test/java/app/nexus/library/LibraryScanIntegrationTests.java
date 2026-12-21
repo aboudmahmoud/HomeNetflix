@@ -196,6 +196,61 @@ class LibraryScanIntegrationTests extends IntegrationTestSupport {
         assertThat(http.get("/api/v1/admin/filesystem/roots").body().size()).isPositive();
     }
 
+    @Test
+    void foldersAndFilesCanBeMovedToAnotherTabAndBack() throws IOException {
+        Path root = copyFixtures("move");
+        long shows = createLibrary(unique("Shows"), "SHOWS", root.resolve("Shows"));
+        long movies = createLibrary(unique("Movies"), "MOVIES", root.resolve("Movies"));
+        awaitScan(shows);
+        awaitScan(movies);
+        long showsRoot = libraryJson(shows).get("folders").get(0).get("id").asLong();
+        long moviesRoot = libraryJson(movies).get("folders").get(0).get("id").asLong();
+        long showId = findId(shows, "SHOW", "Fixture Show");
+
+        // A whole show folder moves to Anime: it leaves TV Shows, its title becomes anime, with the same episodes.
+        var moved = move(Map.of("root", showsRoot, "path", "Fixture Show", "kind", "ANIME"));
+        assertThat(moved.status()).as(moved.toString()).isEqualTo(200);
+        assertThat(moved.body().get("files").asInt()).isEqualTo(4);
+        assertThat(folderNames("ANIME", showsRoot)).contains("Fixture Show");
+        assertThat(folderNames("SHOWS", showsRoot)).doesNotContain("Fixture Show").contains("Fixture Daily");
+        var animeTop = http.get("/api/v1/folders?kind=ANIME").body().get("folders").valueStream()
+                .filter(f -> f.get("rootId").asLong() == showsRoot).findFirst().orElseThrow();
+        assertThat(animeTop.get("moved").asBoolean()).isTrue();
+        long animeShow = findId(shows, "SHOW", "Fixture Show");
+        assertThat(detail(animeShow).get("category").asString()).isEqualTo("ANIME");
+        assertThat(http.get("/api/v1/items/" + animeShow + "/episodes").body()).hasSize(4);
+
+        // One file of a movie library moves to TV Shows on its own, and back to automatic.
+        long fileId = http.get("/api/v1/folders?kind=MOVIES&root=" + moviesRoot).body().get("files").valueStream()
+                .filter(f -> f.get("name").asString().startsWith("Fixture Classic")).findFirst().orElseThrow()
+                .get("fileId").asLong();
+        assertThat(move(Map.of("fileId", fileId, "kind", "SHOWS")).status()).isEqualTo(200);
+        var showsFiles = http.get("/api/v1/folders?kind=SHOWS&root=" + moviesRoot).body().get("files");
+        assertThat(showsFiles.valueStream().map(f -> f.get("fileId").asLong())).containsExactly(fileId);
+        assertThat(showsFiles.get(0).get("moved").asBoolean()).isTrue();
+        var reset = new java.util.HashMap<String, Object>();
+        reset.put("fileId", fileId);
+        reset.put("kind", null);
+        assertThat(move(reset).status()).isEqualTo(200);
+        assertThat(http.get("/api/v1/folders?kind=MOVIES&root=" + moviesRoot).body().get("files").valueStream()
+                .map(f -> f.get("fileId").asLong())).contains(fileId);
+        assertThat(titles(movies, "MOVIE")).contains("Fixture Classic");
+
+        // Bad requests are refused without changing anything.
+        assertThat(move(Map.of("root", showsRoot, "path", "No Such Folder", "kind", "ANIME")).status()).isEqualTo(404);
+        assertThat(move(Map.of("root", showsRoot, "path", "Fixture Show", "kind", "CARTOONS")).status()).isEqualTo(400);
+        assertThat(move(Map.of("kind", "ANIME")).status()).isEqualTo(400);
+    }
+
+    private app.nexus.TestHttp.Response move(Map<String, ?> body) {
+        return http.request("PUT", "/api/v1/folders/category").json(body).send();
+    }
+
+    private List<String> folderNames(String kind, long rootId) {
+        return http.get("/api/v1/folders?kind=" + kind).body().get("folders").valueStream()
+                .filter(f -> f.get("rootId").asLong() == rootId).map(f -> f.get("name").asString()).toList();
+    }
+
     /** Each test copies ~70 MB of fixtures; remove the copies so repeated runs don't fill the disk. */
     @org.junit.jupiter.api.AfterAll
     static void deleteCopies() throws IOException {

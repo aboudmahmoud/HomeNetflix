@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useFolder } from "../api/queries";
 import type { FileEntry, FolderEntry, FolderKind } from "../api/types";
 import { errorMessage } from "../api/client";
 import { EmptyState, ErrorBox, ProgressBar, Spinner, Thumb } from "../components/ui";
 import { formatDuration } from "../lib/format";
+import { KIND_LABELS, KIND_PATHS, MoveMenu, type Moved } from "../components/MoveMenu";
 
 function folderLink(entry: { rootId: number; path: string }): string {
   return `?root=${entry.rootId}&path=${encodeURIComponent(entry.path)}`;
@@ -17,10 +19,13 @@ function FolderIcon() {
   );
 }
 
-function FolderCard({ folder }: { folder: FolderEntry }) {
+type MoveProps = { kind: FolderKind; onMoved: (m: Moved) => void };
+
+function FolderCard({ folder, kind, onMoved }: { folder: FolderEntry } & MoveProps) {
   const done = folder.fileCount > 0 && folder.watchedCount === folder.fileCount;
   return (
-    <Link to={folderLink(folder)} className="group block">
+    <div className="group relative">
+    <Link to={folderLink(folder)} className="block">
       <div className="relative aspect-video overflow-hidden rounded-md bg-surface ring-1 ring-white/5 transition duration-200 group-hover:scale-[1.04] group-hover:ring-white/40">
         <Thumb src={folder.thumbnailUrl} title={folder.name} width={640} className="h-full w-full opacity-70" />
         <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
@@ -39,14 +44,23 @@ function FolderCard({ folder }: { folder: FolderEntry }) {
         </div>
       </div>
     </Link>
+    <MoveMenu
+      target={{ root: folder.rootId, path: folder.path }}
+      name={folder.name}
+      current={kind}
+      moved={folder.moved}
+      onMoved={onMoved}
+      className="absolute right-2 top-2 z-10 transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
+    />
+    </div>
   );
 }
 
-function FileRow({ file, index }: { file: FileEntry; index: number }) {
+function FileRow({ file, index, kind, onMoved }: { file: FileEntry; index: number } & MoveProps) {
   const fraction = file.durationMs && file.positionMs > 0 ? file.positionMs / file.durationMs : null;
   return (
-    <li>
-      <Link to={`/watch/${file.itemId}?file=${file.fileId}`} className="group flex items-center gap-4 p-3 transition hover:bg-surface md:p-4">
+    <li className="flex items-center transition hover:bg-surface">
+      <Link to={`/watch/${file.itemId}?file=${file.fileId}`} className="group flex min-w-0 flex-1 items-center gap-4 p-3 md:p-4">
         <span className="hidden w-8 shrink-0 text-center text-xl text-muted md:block">{index + 1}</span>
         <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded md:w-40">
           <Thumb src={file.thumbnailUrl} title="" width={320} className="h-full w-full" />
@@ -65,6 +79,14 @@ function FileRow({ file, index }: { file: FileEntry; index: number }) {
           {formatDuration(file.durationMs)}
         </span>
       </Link>
+      <MoveMenu
+        target={{ fileId: file.fileId }}
+        name={file.name}
+        current={kind}
+        moved={file.moved}
+        onMoved={onMoved}
+        className="mr-3 shrink-0 md:mr-4"
+      />
     </li>
   );
 }
@@ -78,6 +100,7 @@ export function FolderPage({ title, kind }: { title: string; kind: FolderKind })
   const listing = useFolder(kind, root, path);
   const data = listing.data;
   const crumbs = data?.breadcrumbs ?? [];
+  const [moved, setMoved] = useState<Moved | null>(null);
 
   return (
     <div className="px-4 pb-16 pt-28 md:px-12 md:pt-24">
@@ -100,6 +123,21 @@ export function FolderPage({ title, kind }: { title: string; kind: FolderKind })
           </>
         )}
       </nav>
+      {moved && (
+        <div role="status" className="mb-6 flex flex-wrap items-center gap-x-3 rounded-md border border-line bg-surface px-4 py-3 text-sm">
+          <span dir="auto">
+            {moved.kind
+              ? `Moved “${moved.name}” to ${KIND_LABELS[moved.kind]}.`
+              : `“${moved.name}” is back in its library's section.`}
+          </span>
+          {moved.kind && (
+            <Link to={KIND_PATHS[moved.kind]} className="font-semibold text-ink underline">
+              Open {KIND_LABELS[moved.kind]}
+            </Link>
+          )}
+          <button type="button" onClick={() => setMoved(null)} className="ml-auto text-muted hover:text-ink" aria-label="Dismiss">✕</button>
+        </div>
+      )}
       {listing.isLoading ? (
         <Spinner />
       ) : listing.error ? (
@@ -122,14 +160,14 @@ export function FolderPage({ title, kind }: { title: string; kind: FolderKind })
           {data.folders.length > 0 && (
             <div className="mb-10 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {data.folders.map((f) => (
-                <FolderCard key={`${f.rootId}:${f.path}`} folder={f} />
+                <FolderCard key={`${f.rootId}:${f.path}`} folder={f} kind={kind} onMoved={setMoved} />
               ))}
             </div>
           )}
           {data.files.length > 0 && (
-            <ol className="divide-y divide-line overflow-hidden rounded-md border border-line">
+            <ol className="divide-y divide-line rounded-md border border-line">
               {data.files.map((f, i) => (
-                <FileRow key={f.fileId} file={f} index={i} />
+                <FileRow key={f.fileId} file={f} index={i} kind={kind} onMoved={setMoved} />
               ))}
             </ol>
           )}
