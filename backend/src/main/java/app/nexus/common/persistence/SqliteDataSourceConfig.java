@@ -26,7 +26,8 @@ import app.nexus.common.config.NexusProperties;
 class SqliteDataSourceConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SqliteDataSourceConfig.class);
-    static final int BUSY_TIMEOUT_MS = 5_000;
+    /** How long a transaction waits for the write lock (a scan batch or re-identification) before failing. */
+    static final int BUSY_TIMEOUT_MS = 15_000;
     static final int MAX_POOL_SIZE = 8;
 
     @Bean(destroyMethod = "close")
@@ -61,6 +62,8 @@ class SqliteDataSourceConfig {
         hikari.setDataSource(sqliteDataSource);
         hikari.setMaximumPoolSize(MAX_POOL_SIZE);
         hikari.setMinimumIdle(1);
+        // A connection left in a broken transaction state by SQLITE_BUSY is replaced instead of reused.
+        hikari.setExceptionOverrideClassName(SqliteConnectionOverride.class.getName());
         return new HikariDataSource(hikari);
     }
 }

@@ -18,6 +18,32 @@ class DatabaseIntegrationTests extends IntegrationTestSupport {
     @Autowired
     JdbcTemplate jdbc;
 
+    /**
+     * Another connection holding the write lock past the busy timeout makes requests fail, but once it lets go the
+     * server must answer again without a restart (a connection the driver left in a broken state is replaced).
+     */
+    @Test
+    void serverRecoversAfterTheDatabaseWasLockedTooLong() throws Exception {
+        assertThat(http.get("/api/v1/admin/libraries").status()).isEqualTo(200);
+        try (var blocker = java.sql.DriverManager.getConnection("jdbc:sqlite:" + DATA_DIR.resolve("nexus.db"));
+             var st = blocker.createStatement()) {
+            st.execute("BEGIN EXCLUSIVE");
+            // Several requests time out while the lock is held, poisoning pooled connections if nothing evicts them.
+            var waiting = new java.util.ArrayList<java.util.concurrent.CompletableFuture<Integer>>();
+            for (int i = 0; i < 4; i++) {
+                waiting.add(java.util.concurrent.CompletableFuture.supplyAsync(
+                        () -> http.get("/api/v1/admin/libraries").status()));
+            }
+            for (var w : waiting) {
+                assertThat(w.get(60, java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(500);
+            }
+            st.execute("ROLLBACK");
+        }
+        for (int i = 0; i < 20; i++) {
+            assertThat(http.get("/api/v1/admin/libraries").status()).as("request %d after the lock", i).isEqualTo(200);
+        }
+    }
+
     @Test
     void databaseFileIsCreatedInDataDirectory() {
         assertThat(Files.isRegularFile(DATA_DIR.resolve("nexus.db"))).isTrue();
@@ -27,7 +53,7 @@ class DatabaseIntegrationTests extends IntegrationTestSupport {
     void connectionPragmasAreApplied() {
         assertThat(jdbc.queryForObject("PRAGMA journal_mode", String.class)).isEqualToIgnoringCase("wal");
         assertThat(jdbc.queryForObject("PRAGMA foreign_keys", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("PRAGMA busy_timeout", Integer.class)).isEqualTo(5000);
+        assertThat(jdbc.queryForObject("PRAGMA busy_timeout", Integer.class)).isEqualTo(15000);
     }
 
     @Test
