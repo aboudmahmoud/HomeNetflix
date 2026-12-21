@@ -109,7 +109,8 @@ export function Hero({ item }: { item: ItemCard }) {
       <Thumb src={item.thumbnailUrl} title="" width={1280} className="absolute inset-0 h-full w-full" />
       <div className="absolute inset-0 bg-gradient-to-r from-bg via-bg/60 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-bg via-transparent to-bg/40" />
-      <div className="absolute bottom-[18%] left-4 max-w-xl md:left-12">
+      {/* Kept above the rows below, which are pulled up over the picture by 8vw (see HomePage). */}
+      <div className="absolute bottom-[max(18%,calc(8vw+2.5rem))] left-4 right-4 max-w-xl md:left-12">
         <div className="mb-2 text-xs font-semibold uppercase tracking-[0.3em] text-accent">
           {item.type === "SHOW" ? "Series" : "Film"} · Recently added
         </div>
