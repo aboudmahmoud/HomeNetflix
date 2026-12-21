@@ -21,8 +21,9 @@ class IdentifierUpgrade {
     /**
      * 2: a bracketed year in front of a folder name ("(2019) 7 Seeds"), names written fully in brackets, shows of the
      * same name told apart by year, episodes only merged as versions when they share a folder.
+     * 3: the season named by the episodes' folder ("Solo Leveling_S2", also when that is the library folder itself).
      */
-    static final int RULES_VERSION = 2;
+    static final int RULES_VERSION = 3;
     private static final String KEY = "catalog.identifierRulesVersion";
     private static final Logger log = LoggerFactory.getLogger(IdentifierUpgrade.class);
 

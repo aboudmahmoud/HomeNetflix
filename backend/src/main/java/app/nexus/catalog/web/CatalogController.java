@@ -144,7 +144,7 @@ class CatalogController {
             FolderQueries.FileLocation where = folders.location(body.fileId());
             root = where.rootId();
             path = where.path();
-        } else if (body.root() != null && body.path() != null && !body.path().isBlank()) {
+        } else if (body.root() != null && body.path() != null) {
             root = body.root();
             path = body.path();
         } else {

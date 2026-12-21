@@ -66,30 +66,77 @@ public class FolderQueries {
 
         Map<String, List<Row>> folders = new LinkedHashMap<>();
         List<Row> files = new ArrayList<>();
+        // The top level merges every library folder. A library folder holding only videos (a season folder such as
+        // "Solo Leveling_S2" added as a library) shows as one tile named after it, so two such folders don't mix.
+        java.util.Set<Long> withSubfolders = new java.util.HashSet<>();
+        if (rootId == null) {
+            rows.stream().filter(r -> r.path().indexOf('/') >= 0).forEach(r -> withSubfolders.add(r.rootId()));
+        }
+        Map<Long, List<Row>> looseInRoot = new LinkedHashMap<>();
         for (Row row : rows) {
             String rest = row.path().substring(prefix.length());
             int slash = rest.indexOf('/');
-            if (slash < 0) {
+            if (slash < 0 && rootId == null && !withSubfolders.contains(row.rootId())) {
+                looseInRoot.computeIfAbsent(row.rootId(), k -> new ArrayList<>()).add(row);
+            } else if (slash < 0) {
                 files.add(row);
             } else {
                 folders.computeIfAbsent(row.rootId() + "\u0000" + rest.substring(0, slash), k -> new ArrayList<>()).add(row);
             }
         }
 
-        List<FolderEntry> folderEntries = folders.values().stream().map(content -> {
+        List<FolderEntry> folderEntries = new ArrayList<>(folders.values().stream().map(content -> {
             Row first = content.stream().min(Comparator.comparing(Row::path, NaturalOrder.INSTANCE)).orElseThrow();
             String name = first.path().substring(prefix.length()).split("/", 2)[0];
             int watched = (int) content.stream().filter(Row::played).count();
             return new FolderEntry(first.rootId(), prefix + name, name, content.size(), watched,
                     fileThumbnailUrl(first.fileId()), moved.contains(first.rootId() + ":" + prefix + name));
-        }).sorted(Comparator.comparing(FolderEntry::name, NaturalOrder.INSTANCE)).toList();
+        }).toList());
+        looseInRoot.forEach((root, content) -> {
+            Row first = content.stream().min(Comparator.comparing(Row::path, NaturalOrder.INSTANCE)).orElseThrow();
+            folderEntries.add(new FolderEntry(root, "", rootName(root), content.size(),
+                    (int) content.stream().filter(Row::played).count(), fileThumbnailUrl(first.fileId()),
+                    moved.contains(root + ":")));
+        });
+        folderEntries.sort(Comparator.comparing(FolderEntry::name, NaturalOrder.INSTANCE));
 
         List<FileEntry> fileEntries = files.stream()
                 .sorted(Comparator.comparing(Row::path, NaturalOrder.INSTANCE))
                 .map(row -> file(row, moved.contains(row.rootId() + ":" + row.path()))).toList();
 
-        return new FolderListing(rootId, path, path.isEmpty() ? null : last(path), crumbs(rootId, path),
-                folderEntries, fileEntries);
+        List<Crumb> crumbs = crumbs(rootId, path);
+        if (rootId != null && shownAsTile(kind, rootId)) {
+            // This library folder shows as its own tile at the top level, so it is the first step back.
+            crumbs.addFirst(new Crumb(rootId, "", rootName(rootId)));
+        }
+        String name = path.isEmpty() ? (crumbs.isEmpty() ? null : crumbs.getFirst().name()) : last(path);
+        return new FolderListing(rootId, path, name, crumbs, folderEntries, fileEntries);
+    }
+
+    /** Whether this library folder is one tile at the top level: in this section it holds videos and no sub-folders. */
+    private boolean shownAsTile(Kind kind, long rootId) {
+        return jdbc.sql("""
+                        SELECT COUNT(*) > 0 AND SUM(instr(replace(f.relative_path, '\\', '/'), '/') > 0) = 0
+                        FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+                          JOIN library_folders d ON d.id = f.library_folder_id JOIN libraries l ON l.id = d.library_id
+                          WHERE f.status = 'ACTIVE' AND f.library_folder_id = :root AND\s"""
+                        + CategoryOverrides.TAB_SQL + " = :kind")
+                .param("root", rootId).param("kind", kind.name()).query(Integer.class).single() == 1;
+    }
+
+    private String rootName(long rootId) {
+        return jdbc.sql("SELECT path FROM library_folders WHERE id = ?").param(rootId).query(String.class)
+                .optional().map(FolderQueries::folderName).orElse("Folder");
+    }
+
+    /** Last part of a folder path: "Solo Leveling_S2" for "C:\Users\me\tv\Solo Leveling_S2", "E:" for "E:\". */
+    static String folderName(String path) {
+        String p = path.replace('\\', '/');
+        while (p.endsWith("/") && p.length() > 1) {
+            p = p.substring(0, p.length() - 1);
+        }
+        int slash = p.lastIndexOf('/');
+        return slash < 0 ? p : p.substring(slash + 1);
     }
 
     /** Where a present file sits: its library folder and "/"-separated path inside it. */

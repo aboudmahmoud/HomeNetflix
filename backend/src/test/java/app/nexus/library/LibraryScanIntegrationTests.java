@@ -242,6 +242,26 @@ class LibraryScanIntegrationTests extends IntegrationTestSupport {
         assertThat(move(Map.of("kind", "ANIME")).status()).isEqualTo(400);
     }
 
+    @Test
+    void videosLyingDirectlyInALibraryFolderShowAsThatFoldersTile() throws IOException {
+        Path root = copyFixtures("loose");
+        long daily = createLibrary(unique("Daily"), "SHOWS", root.resolve("Shows").resolve("Fixture Daily"));
+        awaitScan(daily);
+        long rootId = libraryJson(daily).get("folders").get(0).get("id").asLong();
+
+        var top = http.get("/api/v1/folders?kind=SHOWS").body();
+        assertThat(top.get("files").valueStream().filter(f -> f.get("name").asString().startsWith("Fixture.Daily")))
+                .as("no loose videos at the top level").isEmpty();
+        var tile = top.get("folders").valueStream().filter(f -> f.get("rootId").asLong() == rootId).toList();
+        assertThat(tile).hasSize(1);
+        assertThat(tile.getFirst().get("name").asString()).isEqualTo("Fixture Daily");
+        assertThat(tile.getFirst().get("path").asString()).isEmpty();
+
+        var inside = http.get("/api/v1/folders?kind=SHOWS&root=" + rootId + "&path=").body();
+        assertThat(inside.get("files")).hasSize(1);
+        assertThat(inside.get("breadcrumbs").valueStream().map(c -> c.get("name").asString())).containsExactly("Fixture Daily");
+    }
+
     private app.nexus.TestHttp.Response move(Map<String, ?> body) {
         return http.request("PUT", "/api/v1/folders/category").json(body).send();
     }

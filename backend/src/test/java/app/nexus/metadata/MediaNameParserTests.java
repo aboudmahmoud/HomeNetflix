@@ -75,6 +75,25 @@ class MediaNameParserTests {
     }
 
     @org.junit.jupiter.api.Test
+    void seasonNamedByTheEpisodesFolder() {
+        // Files directly in a library folder called "Solo Leveling_S2".
+        ParsedMedia loose = parser.parse("Solo Leveling - 03.mkv", Hint.ANIME, "Solo Leveling_S2");
+        assertThat(loose.title()).isEqualTo("Solo Leveling");
+        assertThat(loose.season()).isEqualTo(2);
+        assertThat(loose.episode()).isEqualTo(3);
+        assertThat(parser.parse("Solo Leveling - 03.mkv", Hint.ANIME, "Solo Leveling_S1").season()).isEqualTo(1);
+        // The same in a sub-folder, and "2nd Season".
+        assertThat(parser.parse("Solo Leveling Season 2/Solo Leveling - 03.mkv", Hint.ANIME).season()).isEqualTo(2);
+        assertThat(parser.parse("Mushishi 2nd Season/Mushishi - 05.mkv", Hint.ANIME).season()).isEqualTo(2);
+        // A range, or no season, names no single season.
+        assertThat(parser.parse("Re Zero S01-S03/Re Zero - 05.mkv", Hint.ANIME).season()).isEqualTo(1);
+        assertThat(parser.parse("Naruto - 05.mkv", Hint.ANIME, "anime").season()).isEqualTo(1);
+        // A season in the file name still wins over the folder.
+        assertThat(parser.parse("Show - 05.mkv", Hint.ANIME, "Show S1").season()).isEqualTo(1);
+        assertThat(parser.parse("Show S3 - 05.mkv", Hint.ANIME, "Show S1").season()).isEqualTo(3);
+    }
+
+    @org.junit.jupiter.api.Test
     void bracketedYearInFrontIsTheYearNotTheEndOfTheName() {
         ParsedMedia parsed = parser.parse("Ben 10/(2016) Ben 10/Ben 10 - 07.mkv", Hint.ANIME);
         assertThat(parsed.title()).isEqualTo("Ben 10");

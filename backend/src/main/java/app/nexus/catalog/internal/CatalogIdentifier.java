@@ -119,7 +119,7 @@ class CatalogIdentifier implements LibraryScanHandler {
         Optional<FolderQueries.Kind> moved = CategoryOverrides.kindFor(jdbc, file.libraryFolderId(), file.relativePath());
         ContentType type = moved.map(CategoryOverrides::contentType).orElse(file.contentType());
         Category category = moved.map(CategoryOverrides::category).orElse(file.libraryCategory());
-        ParsedMedia parsed = parser.parse(file.relativePath(), hint(type));
+        ParsedMedia parsed = parser.parse(file.relativePath(), hint(type), rootFolderName(file.libraryFolderId()));
         long itemId = parsed.kind() == ParsedMedia.Kind.MOVIE
                 ? movie(file, parsed, category != null ? category : Category.MOVIE)
                 : episode(file, parsed, category != null ? category : Category.TV);
@@ -128,6 +128,12 @@ class CatalogIdentifier implements LibraryScanHandler {
             jdbc.sql("UPDATE media_items SET runtime_minutes = ? WHERE id = ? AND runtime_minutes IS NULL")
                     .params((int) Math.max(1, Math.round(file.durationMs() / 60000.0)), itemId).update();
         }
+    }
+
+    /** Last part of a library folder's path ("Solo Leveling_S2"): files directly inside it take their season from it. */
+    private String rootFolderName(long libraryFolderId) {
+        return jdbc.sql("SELECT path FROM library_folders WHERE id = ?").param(libraryFolderId).query(String.class)
+                .optional().map(FolderQueries::folderName).orElse(null);
     }
 
     private static MediaNameParser.Hint hint(ContentType type) {

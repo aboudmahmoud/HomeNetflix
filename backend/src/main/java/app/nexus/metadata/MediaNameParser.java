@@ -45,6 +45,14 @@ public class MediaNameParser {
     private static final List<String> ARTICLES = List.of("the ", "a ", "an ");
 
     public ParsedMedia parse(String relativePath, Hint hint) {
+        return parse(relativePath, hint, null);
+    }
+
+    /**
+     * @param rootFolderName name of the library folder itself, used for the season of files that sit directly in it
+     *                       (a library folder "Solo Leveling S2" holding "Solo Leveling - 01.mkv")
+     */
+    public ParsedMedia parse(String relativePath, Hint hint, String rootFolderName) {
         List<String> parts = Arrays.stream(relativePath.split("[\\\\/]+")).filter(p -> !p.isBlank()).toList();
         String fileName = parts.getLast();
         List<String> dirs = parts.subList(0, parts.size() - 1);
@@ -53,7 +61,7 @@ public class MediaNameParser {
         String edition = edition(base);
 
         if (hint != Hint.MOVIE) {
-            ParsedMedia episode = parseEpisode(base, dirs, hint, edition);
+            ParsedMedia episode = parseEpisode(base, dirs, hint, edition, rootFolderName);
             if (episode != null) {
                 return episode;
             }
@@ -63,10 +71,13 @@ public class MediaNameParser {
 
     // ------------------------------------------------------------------ episodes
 
-    private ParsedMedia parseEpisode(String base, List<String> dirs, Hint hint, String edition) {
+    private ParsedMedia parseEpisode(String base, List<String> dirs, Hint hint, String edition, String rootFolderName) {
         String cleaned = clean(base);
         TitleYear showFolder = showFolder(dirs);
         Integer seasonFromDir = dirs.isEmpty() ? null : seasonOf(dirs.getLast());
+        // "Solo Leveling S2" / "Show Season 2" (one season, not a range) holding the episodes: their season.
+        Integer folderSeason = dirs.isEmpty() ? singleSeason(rootFolderName)
+                : seasonFromDir == null ? singleSeason(dirs.getLast()) : null;
 
         Matcher m = SXE.matcher(cleaned);
         if (m.find()) {
@@ -97,7 +108,7 @@ public class MediaNameParser {
             m = ANIME.matcher(animeName);
             if (m.find()) {
                 String title = m.group(1).strip();
-                Integer season = seasonFromDir;
+                Integer season = seasonFromDir != null ? seasonFromDir : folderSeason;
                 Matcher s = ANIME_SEASON.matcher(title);
                 if (s.find()) {
                     title = s.group(1);
@@ -158,6 +169,23 @@ public class MediaNameParser {
             }
         }
         return folder;
+    }
+
+    /** The season a folder name names when it names exactly one: "X S2", "X_S02", "X Season 2", "X 2nd Season". */
+    static Integer singleSeason(String name) {
+        if (name == null) {
+            return null;
+        }
+        Matcher m = FOLDER_SEASON.matcher(name.replace('_', ' '));
+        if (!m.find()) {
+            return null;
+        }
+        String found = m.group();
+        if (found.contains("-") || m.find()) {
+            return null;
+        }
+        Matcher digits = Pattern.compile("\\d{1,2}").matcher(found);
+        return digits.find() ? Integer.valueOf(digits.group()) : null;
     }
 
     private static Integer seasonOf(String dir) {
