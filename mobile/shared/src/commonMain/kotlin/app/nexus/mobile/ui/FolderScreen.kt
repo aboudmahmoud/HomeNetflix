@@ -124,9 +124,12 @@ private fun FolderContent(
         items(listing.folders, key = { "folder:${it.rootId}:${it.path}" }) { folder ->
             FolderTile(folder, api, screen.kind, onMove) { openFolder(folder.rootId, folder.path) }
         }
+        if (listing.folders.isNotEmpty() && listing.files.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.size(4.dp)) }
+        }
         listing.files.forEachIndexed { index, file ->
-            item(key = "file:${file.fileId}", span = { GridItemSpan(maxLineSpan) }) {
-                FileRow(file, index + 1, api, screen.kind, onMove) { state.play(file.itemId, null, file.fileId) }
+            item(key = "file:${file.fileId}") {
+                FileTile(file, index + 1, api, screen.kind, onMove) { state.play(file.itemId, null, file.fileId) }
             }
         }
         if (listing.folders.isEmpty() && listing.files.isEmpty()) {
@@ -218,7 +221,7 @@ private fun FolderTile(
 }
 
 @Composable
-private fun FileRow(
+private fun FileTile(
     file: FileEntry,
     number: Int,
     api: NexusApi,
@@ -226,32 +229,31 @@ private fun FileRow(
     onMove: (MoveRequest, String) -> Unit,
     onClick: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(NexusColors.Surface).clickable(onClick = onClick)
-            .padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("$number", color = NexusColors.Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.width(32.dp))
-        Box(Modifier.width(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(4.dp)).background(NexusColors.Surface2)) {
+    Column(Modifier.clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(NexusColors.Surface2)) {
             file.thumbnailUrl?.let {
                 AsyncImage(api.absolute(it), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Icon(NexusIcons.Play, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(24.dp))
+            Icon(NexusIcons.Play, null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(28.dp))
+            Text(
+                "$number", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                    .background(Color(0xB3000000), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
+            )
             val duration = file.durationMs
             if (!file.played && file.positionMs > 0 && duration != null && duration > 0) {
-                ProgressLine(file.positionMs.toFloat() / duration, Modifier.align(Alignment.BottomCenter).padding(4.dp))
+                ProgressLine(file.positionMs.toFloat() / duration, Modifier.align(Alignment.BottomCenter).padding(6.dp))
+            }
+            MoveMenu(kind, file.moved, Modifier.align(Alignment.TopEnd)) { target ->
+                onMove(MoveRequest(fileId = file.fileId, kind = target), file.name)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(file.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                join(file.subtitle, file.durationMs?.let(::formatTime), if (file.played) "Watched" else null),
-                color = NexusColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        MoveMenu(kind, file.moved) { target -> onMove(MoveRequest(fileId = file.fileId, kind = target), file.name) }
+        Text(file.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(
+            join(file.subtitle, file.durationMs?.let(::formatTime), if (file.played) "Watched" else null),
+            fontSize = 11.sp, color = NexusColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

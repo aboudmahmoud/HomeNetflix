@@ -56,28 +56,33 @@ function FolderCard({ folder, kind, onMoved }: { folder: FolderEntry } & MovePro
   );
 }
 
-function FileRow({ file, index, kind, onMoved }: { file: FileEntry; index: number } & MoveProps) {
+/** A video in the folder as a tile, like the folder tiles: numbered in folder order; clicking plays exactly this file. */
+function FileCard({ file, index, kind, onMoved }: { file: FileEntry; index: number } & MoveProps) {
   const fraction = file.durationMs && file.positionMs > 0 ? file.positionMs / file.durationMs : null;
+  const quality = file.resolution && file.resolution !== "SD" ? file.resolution : null;
   return (
-    <li className="flex items-center transition hover:bg-surface">
-      <Link to={`/watch/${file.itemId}?file=${file.fileId}`} className="group flex min-w-0 flex-1 items-center gap-4 p-3 md:p-4">
-        <span className="hidden w-8 shrink-0 text-center text-xl text-muted md:block">{index + 1}</span>
-        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded md:w-40">
-          <Thumb src={file.thumbnailUrl} title="" width={320} className="h-full w-full" />
-          <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-2xl opacity-0 transition group-hover:opacity-100">▶</span>
-          {fraction !== null && !file.played && <ProgressBar fraction={fraction} className="absolute inset-x-1.5 bottom-1.5" />}
+    <div className="group relative">
+      <Link to={`/watch/${file.itemId}?file=${file.fileId}`} className="block" title={file.name}>
+        <div className="relative aspect-video overflow-hidden rounded-md bg-surface ring-1 ring-white/5 transition duration-200 group-hover:scale-[1.04] group-hover:ring-white/40">
+          <Thumb src={file.thumbnailUrl} title={file.name} width={640} className="h-full w-full" />
+          <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+          <span className="absolute inset-0 flex items-center justify-center text-3xl opacity-0 transition group-hover:opacity-100">▶</span>
+          <span className="absolute left-2 top-2 rounded bg-black/70 px-1.5 py-0.5 text-xs font-semibold">{index + 1}</span>
+          <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-xs">
+            {quality ? `${quality} · ` : ""}
+            {formatDuration(file.durationMs)}
+          </span>
+          {fraction !== null && !file.played && (
+            <ProgressBar fraction={fraction} className="absolute inset-x-2 bottom-1" />
+          )}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium" dir="auto" title={file.name}>{file.name}</div>
-          <div className="truncate text-sm text-muted">
+        <div className="mt-2 px-0.5">
+          <div className="truncate text-sm font-medium text-ink" dir="auto">{file.name}</div>
+          <div className="truncate text-xs text-muted" dir="auto">
             {file.subtitle}
             {file.played && " · watched"}
           </div>
         </div>
-        <span className="hidden shrink-0 text-sm text-muted sm:block">
-          {file.resolution && file.resolution !== "SD" ? `${file.resolution} · ` : ""}
-          {formatDuration(file.durationMs)}
-        </span>
       </Link>
       <MoveMenu
         target={{ fileId: file.fileId }}
@@ -85,9 +90,9 @@ function FileRow({ file, index, kind, onMoved }: { file: FileEntry; index: numbe
         current={kind}
         moved={file.moved}
         onMoved={onMoved}
-        className="mr-3 shrink-0 md:mr-4"
+        className="absolute right-2 top-2 z-10 transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
       />
-    </li>
+    </div>
   );
 }
 
@@ -165,11 +170,11 @@ export function FolderPage({ title, kind }: { title: string; kind: FolderKind })
             </div>
           )}
           {data.files.length > 0 && (
-            <ol className="divide-y divide-line rounded-md border border-line">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
               {data.files.map((f, i) => (
-                <FileRow key={f.fileId} file={f} index={i} kind={kind} onMoved={setMoved} />
+                <FileCard key={f.fileId} file={f} index={i} kind={kind} onMoved={setMoved} />
               ))}
-            </ol>
+            </div>
           )}
         </>
       )}

@@ -179,34 +179,48 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Files, in folder order -->
+        <!-- Files, in folder order, as tiles like the folders -->
         <ItemsControl ItemsSource="{Binding Files}" Focusable="False"
                       Visibility="{Binding HasFiles, Converter={StaticResource BoolToVisible}}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Grid Margin="0,0,0,4" Background="{StaticResource Surface}">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <Button Style="{StaticResource FlatButton}" Command="{Binding PlayCommand}" Padding="12"
-                      HorizontalContentAlignment="Stretch" ContextMenu="{StaticResource MoveMenu}"
-                      ToolTip="{Binding Title}">
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="48" />
-                    <ColumnDefinition Width="160" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{Binding Number}" FontSize="20" Foreground="{StaticResource Muted}"
-                             VerticalAlignment="Center" HorizontalAlignment="Center" />
-                  <Grid Grid.Column="1" Height="90" Margin="8,0,16,0">
-                    <Border Background="{StaticResource Surface2}" CornerRadius="4" />
-                    <Image Source="{Binding ThumbnailUrl, Converter={StaticResource UrlToImage}}" Stretch="UniformToFill" />
-                    <Grid VerticalAlignment="Bottom" Margin="6" Height="3"
+              <Grid Margin="0,0,12,16" Width="240">
+              <Button Style="{StaticResource FlatButton}" Padding="0" Command="{Binding PlayCommand}"
+                      ToolTip="{Binding Title}" ContextMenu="{StaticResource MoveMenu}">
+                <StackPanel>
+                  <Grid Height="135">
+                    <Border CornerRadius="6" Background="{StaticResource Surface2}" ClipToBounds="True">
+                      <Border.OpacityMask>
+                        <VisualBrush>
+                          <VisualBrush.Visual>
+                            <Border Width="240" Height="135" CornerRadius="6" Background="Black" />
+                          </VisualBrush.Visual>
+                        </VisualBrush>
+                      </Border.OpacityMask>
+                      <Grid>
+                        <Image Source="{Binding ThumbnailUrl, Converter={StaticResource UrlToImage}}"
+                               Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Border>
+                          <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                              <GradientStop Color="#00000000" Offset="0.5" />
+                              <GradientStop Color="#99000000" Offset="1" />
+                            </LinearGradientBrush>
+                          </Border.Background>
+                        </Border>
+                      </Grid>
+                    </Border>
+                    <Border Background="#B3000000" CornerRadius="3" Padding="6,2" HorizontalAlignment="Left"
+                            VerticalAlignment="Top" Margin="8">
+                      <TextBlock Text="{Binding Number}" FontSize="12" FontWeight="SemiBold" />
+                    </Border>
+                    <Grid VerticalAlignment="Bottom" Margin="8" Height="4"
                           Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisible}}">
-                      <Border Background="#66FFFFFF" />
-                      <Border Background="{StaticResource Accent}" HorizontalAlignment="Left">
+                      <Border Background="#66FFFFFF" CornerRadius="2" />
+                      <Border Background="{StaticResource Accent}" CornerRadius="2" HorizontalAlignment="Left">
                         <Border.Width>
                           <MultiBinding Converter="{StaticResource FractionToWidth}">
                             <Binding Path="Progress" />
@@ -216,15 +230,14 @@
                       </Border>
                     </Grid>
                   </Grid>
-                  <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,24,0">
-                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Meta}" Style="{StaticResource MutedText}" Margin="0,6,0,0"
-                               TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                </Grid>
+                  <TextBlock Text="{Binding Title}" Margin="2,8,2,0" FontSize="14" FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Meta}" Margin="2,2,2,0" FontSize="12" Style="{StaticResource MutedText}"
+                             TextTrimming="CharacterEllipsis" />
+                </StackPanel>
               </Button>
-              <Button Grid.Column="1" Style="{StaticResource MoreButton}" VerticalAlignment="Center"
-                      Margin="0,0,16,0" Click="More_Click" />
+              <Button Style="{StaticResource MoreButton}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="8" Click="More_Click" />
               </Grid>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
